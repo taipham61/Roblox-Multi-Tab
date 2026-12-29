@@ -104,9 +104,25 @@ namespace RobloxAccountManager.Services
             }
         }
 
-        public static async Task<Account> LoginNewAccountViaRobloxAppAsync(CancellationToken token = default)
+        public static Task<Account> LoginNewAccountViaRobloxAppAsync(CancellationToken token = default)
         {
-            string exe = RobloxLauncherService.ResolveRobloxExecutablePath();
+            return LoginNewAccountViaRobloxAppAsync(null, token);
+        }
+
+        public static async Task<Account> LoginNewAccountViaRobloxAppAsync(AppSettings settings, CancellationToken token = default)
+        {
+            string exe = string.Empty;
+            if (settings != null && !string.Equals(settings.RobloxClientMode, "Vng", StringComparison.OrdinalIgnoreCase))
+            {
+                string preferred = RobloxLauncherService.ResolveRobloxExecutablePath(settings);
+                if (!string.IsNullOrEmpty(preferred) && File.Exists(preferred) &&
+                    preferred.IndexOf("RobloxPCVNG", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    exe = preferred;
+                }
+            }
+            if (string.IsNullOrEmpty(exe))
+                exe = RobloxLauncherService.ResolveRobloxExecutablePath(null);
             if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
                 throw new FileNotFoundException(L.T("launch.global_exe_not_found"));
 

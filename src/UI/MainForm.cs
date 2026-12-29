@@ -1063,7 +1063,7 @@ namespace RobloxAccountManager.UI
 
             try
             {
-                Account acc = await RobloxAppImporterService.LoginNewAccountViaRobloxAppAsync(_loginCts.Token);
+                Account acc = await RobloxAppImporterService.LoginNewAccountViaRobloxAppAsync(_settings, _loginCts.Token);
                 if (acc != null && !IsDisposed)
                 {
                     AddOrUpdateAccount(acc);

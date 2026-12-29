@@ -4,12 +4,21 @@ using RobloxAccountManager.UI.Controls;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 
 namespace RobloxAccountManager.UI
 {
     public class SettingsForm : Form
     {
+        private class VersionOption
+        {
+            public string Mode { get; set; }
+            public string Path { get; set; }
+            public string Label { get; set; }
+            public override string ToString() => Label;
+        }
+
         private readonly AppSettings _settings;
         private readonly List<Account> _accounts;
         private readonly Action<string> _onMasterPasswordChanged;
@@ -17,11 +26,20 @@ namespace RobloxAccountManager.UI
         private readonly Action _onLanguageChanged;
         private string _currentMasterPassword;
         private bool _initializingLang;
+        private bool _populatingVersions;
+        private string _selectedClientMode;
+        private string _selectedCustomPath;
 
         private readonly Label _lblLangTitle;
         private readonly Label _lblLang;
         private readonly Label _lblLangHint;
         private readonly ComboBox _cmbLanguage;
+
+        private readonly Label _lblVerTitle;
+        private readonly ComboBox _cmbVersion;
+        private readonly ModernButton _btnBrowseExe;
+        private readonly ModernButton _btnRefreshVer;
+        private readonly Label _lblVersionPath;
 
         private readonly Label _lblMultiTitle;
         private readonly CheckBox _chkMultiRoblox;
@@ -59,12 +77,14 @@ namespace RobloxAccountManager.UI
             _onMasterPasswordChanged = onMasterPasswordChanged;
             _onSettingsChanged = onSettingsChanged;
             _onLanguageChanged = onLanguageChanged;
+            _selectedClientMode = string.IsNullOrWhiteSpace(settings.RobloxClientMode) ? "AutoGlobal" : settings.RobloxClientMode;
+            _selectedCustomPath = settings.CustomRobloxExePath ?? string.Empty;
 
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(460, 502);
+            ClientSize = new Size(460, 610);
             Font = new Font("Segoe UI", 9f);
 
             // Card 1: Language (top & prominent)
@@ -96,8 +116,57 @@ namespace RobloxAccountManager.UI
             cardLang.Controls.AddRange(new Control[] { _lblLangTitle, _lblLang, _cmbLanguage, _lblLangHint });
             Controls.Add(cardLang);
 
-            // Card 2: Multi-Instance & Launch
-            var cardMulti = new ModernCardPanel { Location = new Point(12, 114), Size = new Size(436, 178) };
+            // Card 2: Roblox Version / Client Selector
+            var cardVersion = new ModernCardPanel { Location = new Point(12, 114), Size = new Size(436, 96) };
+            _lblVerTitle = new Label { Location = new Point(14, 10), AutoSize = true, Font = _sectionFont, UseMnemonic = false };
+            _cmbVersion = new ComboBox
+            {
+                Location = new Point(14, 36),
+                Size = new Size(298, 26),
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            _cmbVersion.SelectedIndexChanged += (s, e) =>
+            {
+                if (_populatingVersions) return;
+                if (_cmbVersion.SelectedItem is VersionOption opt)
+                {
+                    _selectedClientMode = opt.Mode;
+                    _selectedCustomPath = opt.Path ?? string.Empty;
+                    UpdateVersionPathPreview();
+                }
+            };
+            _btnBrowseExe = new ModernButton
+            {
+                Location = new Point(318, 34),
+                Size = new Size(70, 26),
+                Variant = ButtonVariant.SecondaryCyan,
+                Font = new Font("Segoe UI", 8.1f, FontStyle.Bold)
+            };
+            _btnBrowseExe.Click += (s, e) => BrowseCustomRobloxExe();
+
+            _btnRefreshVer = new ModernButton
+            {
+                Text = "↻",
+                Location = new Point(394, 34),
+                Size = new Size(28, 26),
+                Variant = ButtonVariant.Neutral,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
+            };
+            _btnRefreshVer.Click += (s, e) => PopulateVersionDropdown();
+
+            _lblVersionPath = new Label
+            {
+                Location = new Point(14, 67),
+                Size = new Size(408, 20),
+                AutoEllipsis = true,
+                Tag = "KeepFore",
+                Font = new Font("Segoe UI", 7.9f)
+            };
+            cardVersion.Controls.AddRange(new Control[] { _lblVerTitle, _cmbVersion, _btnBrowseExe, _btnRefreshVer, _lblVersionPath });
+            Controls.Add(cardVersion);
+
+            // Card 3: Multi-Instance & Launch
+            var cardMulti = new ModernCardPanel { Location = new Point(12, 222), Size = new Size(436, 178) };
             _lblMultiTitle = new Label { Location = new Point(14, 10), AutoSize = true, Font = _sectionFont, UseMnemonic = false };
             _chkMultiRoblox = new CheckBox { Location = new Point(14, 36), AutoSize = true, Checked = settings.EnableMultiRoblox };
             _chkDirectJoin = new CheckBox { Location = new Point(14, 62), AutoSize = true, Checked = settings.DirectJoin };
@@ -115,8 +184,8 @@ namespace RobloxAccountManager.UI
             cardMulti.Controls.AddRange(new Control[] { _lblMultiTitle, _chkMultiRoblox, _chkDirectJoin, _chkAutoCloseSame, _chkLockCookies, _lblDelay, _numDelay });
             Controls.Add(cardMulti);
 
-            // Card 3: Performance (FPS Unlocker)
-            var cardFps = new ModernCardPanel { Location = new Point(12, 304), Size = new Size(436, 68) };
+            // Card 4: Performance (FPS Unlocker)
+            var cardFps = new ModernCardPanel { Location = new Point(12, 412), Size = new Size(436, 68) };
             _lblFpsTitle = new Label { Location = new Point(14, 10), AutoSize = true, Font = _sectionFont };
             _chkUnlockFps = new CheckBox { Location = new Point(14, 36), AutoSize = true, Checked = settings.UnlockFps };
             _numMaxFps = new NumericUpDown
@@ -147,8 +216,8 @@ namespace RobloxAccountManager.UI
             cardFps.Controls.AddRange(new Control[] { _lblFpsTitle, _chkUnlockFps, _numMaxFps, _btnOptimizer });
             Controls.Add(cardFps);
 
-            // Card 4: Security
-            var cardSec = new ModernCardPanel { Location = new Point(12, 384), Size = new Size(436, 68) };
+            // Card 5: Security
+            var cardSec = new ModernCardPanel { Location = new Point(12, 492), Size = new Size(436, 68) };
             _lblSecTitle = new Label { Location = new Point(14, 10), AutoSize = true, Font = _sectionFont };
             _lblSecurityStatus = new Label { Location = new Point(14, 31), Size = new Size(254, 32), Tag = "Muted", Font = new Font("Segoe UI", 8.2f) };
             _btnSec = new ModernButton { Location = new Point(272, 26), Size = new Size(148, 30), Variant = ButtonVariant.SecondaryCyan };
@@ -159,14 +228,14 @@ namespace RobloxAccountManager.UI
             // Bottom buttons
             _btnSave = new ModernButton
             {
-                Location = new Point(238, 462),
+                Location = new Point(238, 570),
                 Size = new Size(118, 30),
                 Variant = ButtonVariant.PrimaryGradient,
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold)
             };
             _btnCancel = new ModernButton
             {
-                Location = new Point(364, 462),
+                Location = new Point(364, 570),
                 Size = new Size(84, 30),
                 DialogResult = DialogResult.Cancel,
                 Variant = ButtonVariant.Neutral
@@ -174,6 +243,8 @@ namespace RobloxAccountManager.UI
             _btnSave.Click += (s, e) =>
             {
                 _settings.Language = _cmbLanguage.SelectedIndex == 1 ? "vi" : "en";
+                _settings.RobloxClientMode = string.IsNullOrWhiteSpace(_selectedClientMode) ? "AutoGlobal" : _selectedClientMode;
+                _settings.CustomRobloxExePath = _selectedCustomPath ?? string.Empty;
                 _settings.EnableMultiRoblox = _chkMultiRoblox.Checked;
                 _settings.DirectJoin = _chkDirectJoin.Checked;
                 _settings.AutoCloseSameAccount = _chkAutoCloseSame.Checked;
@@ -214,6 +285,10 @@ namespace RobloxAccountManager.UI
             _lblLang.Text = L.T("settings.lbl_language");
             _lblLangHint.Text = L.T("settings.lang_hint");
 
+            _lblVerTitle.Text = L.T("settings.grp_version");
+            _btnBrowseExe.Text = L.T("settings.ver_browse");
+            PopulateVersionDropdown();
+
             _lblMultiTitle.Text = L.T("settings.grp_multi");
             _chkMultiRoblox.Text = L.T("settings.chk_multi");
             _chkDirectJoin.Text = L.T("settings.chk_direct");
@@ -230,6 +305,115 @@ namespace RobloxAccountManager.UI
 
             _btnSave.Text = L.T("settings.btn_save");
             _btnCancel.Text = L.T("common.close");
+        }
+
+        private void PopulateVersionDropdown()
+        {
+            _populatingVersions = true;
+            try
+            {
+                _cmbVersion.Items.Clear();
+                var options = new List<VersionOption>
+                {
+                    new VersionOption { Mode = "AutoGlobal", Path = string.Empty, Label = L.T("settings.ver_auto_global") },
+                    new VersionOption { Mode = "Bloxstrap", Path = string.Empty, Label = L.T("settings.ver_auto_bloxstrap") },
+                    new VersionOption { Mode = "Fishstrap", Path = string.Empty, Label = L.T("settings.ver_auto_fishstrap") },
+                    new VersionOption { Mode = "Vng", Path = string.Empty, Label = L.T("settings.ver_auto_vng") }
+                };
+
+                var installs = RobloxLauncherService.DetectInstalledRobloxVersions();
+                var listedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var inst in installs)
+                {
+                    options.Add(new VersionOption
+                    {
+                        Mode = "Custom",
+                        Path = inst.ExecutablePath,
+                        Label = inst.DisplayLabel
+                    });
+                    listedPaths.Add(inst.ExecutablePath);
+                }
+
+                if (!string.IsNullOrWhiteSpace(_selectedCustomPath) && !listedPaths.Contains(_selectedCustomPath))
+                {
+                    string folder = Path.GetFileName(Path.GetDirectoryName(_selectedCustomPath) ?? string.Empty);
+                    string file = Path.GetFileName(_selectedCustomPath);
+                    string lbl = string.IsNullOrEmpty(folder) ? $"[Custom] {file}" : $"[Custom] {folder}\\{file}";
+                    options.Add(new VersionOption
+                    {
+                        Mode = "Custom",
+                        Path = _selectedCustomPath,
+                        Label = lbl
+                    });
+                }
+
+                int selectedIdx = 0;
+                for (int i = 0; i < options.Count; i++)
+                {
+                    _cmbVersion.Items.Add(options[i]);
+                    if (string.Equals(_selectedClientMode, "Custom", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (options[i].Mode == "Custom" &&
+                            string.Equals(options[i].Path, _selectedCustomPath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            selectedIdx = i;
+                        }
+                    }
+                    else if (string.Equals(options[i].Mode, _selectedClientMode, StringComparison.OrdinalIgnoreCase))
+                    {
+                        selectedIdx = i;
+                    }
+                }
+                _cmbVersion.SelectedIndex = selectedIdx;
+            }
+            finally
+            {
+                _populatingVersions = false;
+            }
+
+            UpdateVersionPathPreview();
+        }
+
+        private void BrowseCustomRobloxExe()
+        {
+            using var ofd = new OpenFileDialog
+            {
+                Title = L.T("settings.ver_browse_title"),
+                Filter = "RobloxPlayerBeta.exe|RobloxPlayerBeta.exe|Executable (*.exe)|*.exe",
+                CheckFileExists = true
+            };
+            if (!string.IsNullOrWhiteSpace(_selectedCustomPath))
+            {
+                string dir = Path.GetDirectoryName(_selectedCustomPath);
+                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+                    ofd.InitialDirectory = dir;
+            }
+            if (ofd.ShowDialog(this) == DialogResult.OK)
+            {
+                _selectedClientMode = "Custom";
+                _selectedCustomPath = ofd.FileName;
+                PopulateVersionDropdown();
+            }
+        }
+
+        private void UpdateVersionPathPreview()
+        {
+            var probe = new AppSettings
+            {
+                RobloxClientMode = _selectedClientMode,
+                CustomRobloxExePath = _selectedCustomPath
+            };
+            string resolved = RobloxLauncherService.ResolveRobloxExecutablePath(probe);
+            if (!string.IsNullOrEmpty(resolved) && File.Exists(resolved))
+            {
+                _lblVersionPath.ForeColor = ThemeManager.MutedForeground;
+                _lblVersionPath.Text = resolved;
+            }
+            else
+            {
+                _lblVersionPath.ForeColor = ThemeManager.StatusRed;
+                _lblVersionPath.Text = L.T("settings.ver_not_found");
+            }
         }
 
         private void UpdateSecurityControls()

@@ -240,6 +240,7 @@ namespace RobloxAccountManager.Services
             ["launch.no_account"] = "No account selected.",
             ["launch.exe_not_found"] = "RobloxPlayerBeta.exe was not found on this PC.",
             ["launch.global_exe_not_found"] = "Global Roblox (RobloxPlayerBeta.exe) was not found. Please install Global Roblox (not Roblox VNG) or Bloxstrap.",
+            ["launch.selected_version_not_found"] = "Selected Roblox version (RobloxPlayerBeta.exe) was not found. Check Settings → Roblox Version.",
             ["launch.err_fmt"] = "Failed to launch Roblox: {0}",
 
             // RobloxAppImporterService messages
@@ -251,6 +252,16 @@ namespace RobloxAccountManager.Services
             ["main.btn_optimize"] = "Optimize",
             ["multi.menu_trim_ram"] = "Optimize RAM Now (Trim Working Set)",
             ["multi.menu_afk_tiles"] = "Arrange AFK Compact Tiles (480×300)",
+            // SettingsForm - Roblox Version selector
+            ["settings.grp_version"] = "Roblox Version / Client",
+            ["settings.ver_auto_global"] = "Auto — Global Roblox (Recommended)",
+            ["settings.ver_auto_bloxstrap"] = "Auto — Bloxstrap",
+            ["settings.ver_auto_fishstrap"] = "Auto — Fishstrap",
+            ["settings.ver_auto_vng"] = "Auto — Roblox VNG",
+            ["settings.ver_browse"] = "Browse...",
+            ["settings.ver_not_found"] = "Not found on this PC — select another version or browse manually.",
+            ["settings.ver_browse_title"] = "Select RobloxPlayerBeta.exe",
+            ["settings.ver_direct_hint"] = "Specific versions launch directly via the chosen exe.",
             ["settings.btn_optimizer"] = "Graphics & RAM...",
 
             ["opt.title"] = "Game & Multi-Tab AFK Optimizer",
@@ -536,6 +547,7 @@ namespace RobloxAccountManager.Services
             ["launch.no_account"] = "Chưa chọn tài khoản.",
             ["launch.exe_not_found"] = "Không tìm thấy RobloxPlayerBeta.exe trên máy.",
             ["launch.global_exe_not_found"] = "Không tìm thấy Roblox bản quốc tế (RobloxPlayerBeta.exe). Vui lòng cài Roblox bản quốc tế (không dùng bản VNG) hoặc Bloxstrap.",
+            ["launch.selected_version_not_found"] = "Không tìm thấy phiên bản Roblox đã chọn (RobloxPlayerBeta.exe). Kiểm tra lại Cài đặt → Phiên bản Roblox.",
             ["launch.err_fmt"] = "Lỗi mở Roblox: {0}",
 
             // RobloxAppImporterService messages
@@ -547,6 +559,16 @@ namespace RobloxAccountManager.Services
             ["main.btn_optimize"] = "Tối ưu",
             ["multi.menu_trim_ram"] = "Giải phóng RAM ngay (Trim Working Set)",
             ["multi.menu_afk_tiles"] = "Xếp cửa sổ AFK gọn (480×300)",
+            // SettingsForm - Roblox Version selector
+            ["settings.grp_version"] = "Phiên bản Roblox / Client",
+            ["settings.ver_auto_global"] = "Tự động — Roblox Quốc tế (Khuyên dùng)",
+            ["settings.ver_auto_bloxstrap"] = "Tự động — Bloxstrap",
+            ["settings.ver_auto_fishstrap"] = "Tự động — Fishstrap",
+            ["settings.ver_auto_vng"] = "Tự động — Roblox VNG",
+            ["settings.ver_browse"] = "Chọn file",
+            ["settings.ver_not_found"] = "Không tìm thấy trên máy — hãy chọn bản khác hoặc duyệt thủ công.",
+            ["settings.ver_browse_title"] = "Chọn file RobloxPlayerBeta.exe",
+            ["settings.ver_direct_hint"] = "Chọn phiên bản cụ thể sẽ tự chạy trực tiếp file exe đó.",
             ["settings.btn_optimizer"] = "Đồ họa & RAM...",
 
             ["opt.title"] = "Tối ưu Game & Treo máy AFK",

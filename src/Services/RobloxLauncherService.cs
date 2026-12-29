@@ -13,6 +13,16 @@ using System.Web;
 
 namespace RobloxAccountManager.Services
 {
+    public class RobloxInstallation
+    {
+        public string ClientType { get; set; } = "Global";
+        public string VersionName { get; set; } = string.Empty;
+        public string ExecutablePath { get; set; } = string.Empty;
+        public DateTime LastWriteTime { get; set; }
+
+        public string DisplayLabel => $"[{ClientType}] {VersionName}";
+    }
+
     public static class RobloxLauncherService
     {
         private static bool IsVngPath(string path)
@@ -21,28 +31,34 @@ namespace RobloxAccountManager.Services
                    path.IndexOf("RobloxPCVNG", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        public static List<string> ResolveAllRobloxExecutablePaths(bool includeVng = false)
+        private static string ClassifyClientType(string path)
         {
-            var roots = new List<string>
+            if (string.IsNullOrEmpty(path)) return "Custom";
+            if (path.IndexOf("RobloxPCVNG", StringComparison.OrdinalIgnoreCase) >= 0) return "VNG";
+            if (path.IndexOf("Bloxstrap", StringComparison.OrdinalIgnoreCase) >= 0) return "Bloxstrap";
+            if (path.IndexOf("Fishstrap", StringComparison.OrdinalIgnoreCase) >= 0) return "Fishstrap";
+            if (path.IndexOf(@"\Roblox\Versions\", StringComparison.OrdinalIgnoreCase) >= 0) return "Global";
+            return "Custom";
+        }
+
+        public static List<RobloxInstallation> DetectInstalledRobloxVersions()
+        {
+            var roots = new[]
             {
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Roblox\Versions"),
-                @"C:\Program Files (x86)\Roblox\Versions",
-                @"C:\Program Files\Roblox\Versions",
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Bloxstrap\Versions"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Fishstrap\Versions")
+                (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Roblox\Versions"), "Global"),
+                (@"C:\Program Files (x86)\Roblox\Versions", "Global"),
+                (@"C:\Program Files\Roblox\Versions", "Global"),
+                (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Bloxstrap\Versions"), "Bloxstrap"),
+                (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Fishstrap\Versions"), "Fishstrap"),
+                (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"RobloxPCVNG\Versions"), "VNG"),
+                (@"C:\Program Files (x86)\RobloxPCVNG\Versions", "VNG"),
+                (@"C:\Program Files\RobloxPCVNG\Versions", "VNG")
             };
 
-            if (includeVng)
-            {
-                roots.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"RobloxPCVNG\Versions"));
-                roots.Add(@"C:\Program Files (x86)\RobloxPCVNG\Versions");
-                roots.Add(@"C:\Program Files\RobloxPCVNG\Versions");
-            }
-
-            var found = new List<FileInfo>();
+            var found = new List<RobloxInstallation>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (string root in roots)
+            foreach (var (root, clientType) in roots)
             {
                 if (!Directory.Exists(root)) continue;
                 try
@@ -51,7 +67,16 @@ namespace RobloxAccountManager.Services
                     {
                         string exe = Path.Combine(dir, "RobloxPlayerBeta.exe");
                         if (File.Exists(exe) && seen.Add(exe))
-                            found.Add(new FileInfo(exe));
+                        {
+                            var fi = new FileInfo(exe);
+                            found.Add(new RobloxInstallation
+                            {
+                                ClientType = clientType,
+                                VersionName = Path.GetFileName(dir),
+                                ExecutablePath = fi.FullName,
+                                LastWriteTime = fi.LastWriteTimeUtc
+                            });
+                        }
                     }
                 }
                 catch { }
@@ -66,23 +91,70 @@ namespace RobloxAccountManager.Services
                     Match m = Regex.Match(cmd, @"""([^""]+\.exe)""");
                     if (m.Success)
                     {
-                        string beta = Path.Combine(Path.GetDirectoryName(m.Groups[1].Value) ?? "", "RobloxPlayerBeta.exe");
-                        if (File.Exists(beta) && (includeVng || !IsVngPath(beta)) && seen.Add(beta))
-                            found.Add(new FileInfo(beta));
+                        string dir = Path.GetDirectoryName(m.Groups[1].Value) ?? "";
+                        string beta = Path.Combine(dir, "RobloxPlayerBeta.exe");
+                        if (File.Exists(beta) && seen.Add(beta))
+                        {
+                            var fi = new FileInfo(beta);
+                            found.Add(new RobloxInstallation
+                            {
+                                ClientType = ClassifyClientType(beta),
+                                VersionName = Path.GetFileName(dir),
+                                ExecutablePath = fi.FullName,
+                                LastWriteTime = fi.LastWriteTimeUtc
+                            });
+                        }
                     }
                 }
             }
             catch { }
 
-            return found
-                .OrderByDescending(f => f.LastWriteTimeUtc)
-                .Select(f => f.FullName)
+            return found.OrderByDescending(i => i.LastWriteTime).ToList();
+        }
+
+        public static List<string> ResolveAllRobloxExecutablePaths(bool includeVng = false)
+        {
+            return DetectInstalledRobloxVersions()
+                .Where(i => includeVng || !string.Equals(i.ClientType, "VNG", StringComparison.OrdinalIgnoreCase))
+                .Select(i => i.ExecutablePath)
                 .ToList();
+        }
+
+        public static bool ShouldUseDirectLaunch(AppSettings settings)
+        {
+            if (settings == null) return false;
+            if (settings.DirectJoin) return true;
+            string mode = string.IsNullOrWhiteSpace(settings.RobloxClientMode) ? "AutoGlobal" : settings.RobloxClientMode;
+            return !string.Equals(mode, "AutoGlobal", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static string ResolveRobloxExecutablePath(AppSettings settings)
+        {
+            string mode = settings == null || string.IsNullOrWhiteSpace(settings.RobloxClientMode)
+                ? "AutoGlobal"
+                : settings.RobloxClientMode.Trim();
+
+            if (string.Equals(mode, "Custom", StringComparison.OrdinalIgnoreCase))
+            {
+                string custom = settings?.CustomRobloxExePath ?? string.Empty;
+                return (!string.IsNullOrWhiteSpace(custom) && File.Exists(custom)) ? custom : string.Empty;
+            }
+
+            var installs = DetectInstalledRobloxVersions();
+            if (string.Equals(mode, "Bloxstrap", StringComparison.OrdinalIgnoreCase))
+                return installs.FirstOrDefault(i => i.ClientType == "Bloxstrap")?.ExecutablePath ?? string.Empty;
+            if (string.Equals(mode, "Fishstrap", StringComparison.OrdinalIgnoreCase))
+                return installs.FirstOrDefault(i => i.ClientType == "Fishstrap")?.ExecutablePath ?? string.Empty;
+            if (string.Equals(mode, "Vng", StringComparison.OrdinalIgnoreCase))
+                return installs.FirstOrDefault(i => i.ClientType == "VNG")?.ExecutablePath ?? string.Empty;
+
+            // Default AutoGlobal: newest non-VNG installation (Global, Bloxstrap, or Fishstrap)
+            return installs.FirstOrDefault(i => !string.Equals(i.ClientType, "VNG", StringComparison.OrdinalIgnoreCase))?.ExecutablePath ?? string.Empty;
         }
 
         public static string ResolveRobloxExecutablePath()
         {
-            return ResolveAllRobloxExecutablePaths(includeVng: false).FirstOrDefault() ?? string.Empty;
+            return ResolveRobloxExecutablePath(null);
         }
 
         public static void PatchFpsUnlocker(AppSettings settings)
@@ -219,11 +291,11 @@ namespace RobloxAccountManager.Services
 
             try
             {
-                if (settings.DirectJoin)
+                if (ShouldUseDirectLaunch(settings))
                 {
-                    string exe = ResolveRobloxExecutablePath();
+                    string exe = ResolveRobloxExecutablePath(settings);
                     if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
-                        return (false, L.T("launch.exe_not_found"));
+                        return (false, L.T("launch.selected_version_not_found"));
 
                     var psi = new ProcessStartInfo(exe)
                     {

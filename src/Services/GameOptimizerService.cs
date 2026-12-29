@@ -229,6 +229,11 @@ namespace RobloxAccountManager.Services
             try
             {
                 var exes = RobloxLauncherService.ResolveAllRobloxExecutablePaths(includeVng: true);
+                if (!string.IsNullOrWhiteSpace(s.CustomRobloxExePath) && File.Exists(s.CustomRobloxExePath) &&
+                    !exes.Any(p => string.Equals(p, s.CustomRobloxExePath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    exes.Add(s.CustomRobloxExePath);
+                }
                 var flags = BuildClientFlags(s);
                 string json = flags.Count > 0 ? new JavaScriptSerializer().Serialize(flags) : string.Empty;
                 int appliedVersions = 0;
@@ -537,7 +542,13 @@ namespace RobloxAccountManager.Services
 
             try
             {
-                foreach (string exe in RobloxLauncherService.ResolveAllRobloxExecutablePaths(includeVng: true))
+                var exes = RobloxLauncherService.ResolveAllRobloxExecutablePaths(includeVng: true);
+                if (s != null && !string.IsNullOrWhiteSpace(s.CustomRobloxExePath) && File.Exists(s.CustomRobloxExePath) &&
+                    !exes.Any(p => string.Equals(p, s.CustomRobloxExePath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    exes.Add(s.CustomRobloxExePath);
+                }
+                foreach (string exe in exes)
                 {
                     if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) continue;
                     string target = Path.Combine(Path.GetDirectoryName(exe) ?? string.Empty, @"ClientSettings\ClientAppSettings.json");

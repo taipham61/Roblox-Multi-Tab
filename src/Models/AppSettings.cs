@@ -4,6 +4,8 @@ namespace RobloxAccountManager.Models
     {
         public bool EnableMultiRoblox { get; set; } = true;
         public bool DirectJoin { get; set; } = false;
+        public string RobloxClientMode { get; set; } = "AutoGlobal";
+        public string CustomRobloxExePath { get; set; } = string.Empty;
         public int LaunchDelaySeconds { get; set; } = 5;
         public bool AutoCloseSameAccount { get; set; } = true;
         public bool HideUsernames { get; set; } = false;
