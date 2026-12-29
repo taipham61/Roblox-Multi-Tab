@@ -1,0 +1,35 @@
+# Build & release outputs
+dist/
+release/
+src/bin/
+src/obj/
+bin/
+obj/
+.vs/
+
+# Binaries & archives (published via GitHub Releases / Actions)
+*.exe
+*.dll
+*.zip
+*.7z
+*.rar
+*.pdb
+
+# Personal / sensitive user data (NEVER commit!)
+accounts.dat
+accounts.dat.*
+settings.json
+*.dat
+*.bak
+*.tmp
+*Cookies*
+
+# Visual Studio / IDE temporary files
+*.user
+*.suo
+*.cache
+*.userosscache
+*.sln.docstates
+*.log
+Thumbs.db
+.DS_Store
