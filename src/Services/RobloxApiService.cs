@@ -250,23 +250,98 @@ namespace RobloxAccountManager.Services
 
         public static async Task<(bool ok, int presenceType, long placeId)> QuerySelfPresenceAsync(string cookie, long userId)
         {
-            string token = ExtractRobloSecurityToken(cookie);
-            if (string.IsNullOrEmpty(token) || userId <= 0)
-                return (false, -1, 0);
+            var res = await QueryUserPresenceDetailAsync(cookie, userId);
+            return (res.ok, res.presenceType, res.placeId);
+        }
 
+        public static async Task<(bool ok, int presenceType, long placeId, long rootPlaceId, string gameId, string lastLocation)> QueryUserPresenceDetailAsync(string cookie, long targetUserId)
+        {
+            if (targetUserId <= 0)
+                return (false, -1, 0, 0, string.Empty, string.Empty);
+
+            string token = ExtractRobloSecurityToken(cookie);
             try
             {
                 var serializer = new JavaScriptSerializer();
-                string payload = serializer.Serialize(new { userIds = new[] { userId } });
+                string payload = serializer.Serialize(new { userIds = new[] { targetUserId } });
 
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
-                    CsrfCache.TryGetValue(token, out string csrf);
+                    string csrf = string.Empty;
+                    if (!string.IsNullOrEmpty(token))
+                        CsrfCache.TryGetValue(token, out csrf);
+
                     using var req = new HttpRequestMessage(HttpMethod.Post, "https://presence.roblox.com/v1/presence/users")
                     {
                         Content = new StringContent(payload, Encoding.UTF8, "application/json")
                     };
+                    if (!string.IsNullOrEmpty(token))
+                        req.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + token);
+                    if (!string.IsNullOrEmpty(csrf))
+                        req.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf);
+
+                    using var resp = await Http.SendAsync(req);
+                    if (!string.IsNullOrEmpty(token) && (int)resp.StatusCode == 403 && attempt == 0 && resp.Headers.TryGetValues("x-csrf-token", out var vals))
+                    {
+                        string newCsrf = vals.FirstOrDefault() ?? string.Empty;
+                        if (!string.IsNullOrEmpty(newCsrf))
+                        {
+                            CsrfCache[token] = newCsrf;
+                            continue;
+                        }
+                    }
+
+                    if (!resp.IsSuccessStatusCode)
+                        return (false, -1, 0, 0, string.Empty, string.Empty);
+
+                    var root = serializer.Deserialize<Dictionary<string, object>>(await resp.Content.ReadAsStringAsync());
+                    if (root == null || !root.ContainsKey("userPresences") || !(root["userPresences"] is System.Collections.ArrayList arr) || arr.Count == 0)
+                        return (false, -1, 0, 0, string.Empty, string.Empty);
+
+                    if (!(arr[0] is Dictionary<string, object> d))
+                        return (false, -1, 0, 0, string.Empty, string.Empty);
+
+                    int type = d.ContainsKey("userPresenceType") && d["userPresenceType"] != null ? Convert.ToInt32(d["userPresenceType"]) : -1;
+                    long pid = d.ContainsKey("placeId") && d["placeId"] != null ? Convert.ToInt64(d["placeId"]) : 0;
+                    long rpid = d.ContainsKey("rootPlaceId") && d["rootPlaceId"] != null ? Convert.ToInt64(d["rootPlaceId"]) : 0;
+                    string rawGid = d.ContainsKey("gameId") && d["gameId"] != null ? Convert.ToString(d["gameId"]) : string.Empty;
+                    string gid = Guid.TryParse(rawGid, out Guid parsedGid) ? parsedGid.ToString("D") : string.Empty;
+                    string loc = d.ContainsKey("lastLocation") && d["lastLocation"] != null ? Convert.ToString(d["lastLocation"]) : string.Empty;
+                    return (true, type, pid, rpid, gid, loc);
+                }
+
+                return (false, -1, 0, 0, string.Empty, string.Empty);
+            }
+            catch
+            {
+                return (false, -1, 0, 0, string.Empty, string.Empty);
+            }
+        }
+
+        public static async Task<bool> EnableExperienceJoinForEveryoneAsync(string cookie)
+        {
+            string token = ExtractRobloSecurityToken(cookie);
+            if (string.IsNullOrEmpty(token))
+                return false;
+
+            try
+            {
+                var serializer = new JavaScriptSerializer();
+                string payload = serializer.Serialize(new
+                {
+                    whoCanJoinMeInExperiences = "AllUsers",
+                    whoCanSeeMyOnlineStatus = "AllUsers"
+                });
+
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    CsrfCache.TryGetValue(token, out string csrf);
+                    using var req = new HttpRequestMessage(HttpMethod.Post, "https://apis.roblox.com/user-settings-api/v1/user-settings")
+                    {
+                        Content = new StringContent(payload, Encoding.UTF8, "application/json")
+                    };
                     req.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + token);
+                    req.Headers.TryAddWithoutValidation("Referer", "https://www.roblox.com/");
                     if (!string.IsNullOrEmpty(csrf))
                         req.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf);
 
@@ -281,26 +356,14 @@ namespace RobloxAccountManager.Services
                         }
                     }
 
-                    if (!resp.IsSuccessStatusCode)
-                        return (false, -1, 0);
-
-                    var root = serializer.Deserialize<Dictionary<string, object>>(await resp.Content.ReadAsStringAsync());
-                    if (root == null || !root.ContainsKey("userPresences") || !(root["userPresences"] is System.Collections.ArrayList arr) || arr.Count == 0)
-                        return (false, -1, 0);
-
-                    if (!(arr[0] is Dictionary<string, object> d))
-                        return (false, -1, 0);
-
-                    int type = d.ContainsKey("userPresenceType") && d["userPresenceType"] != null ? Convert.ToInt32(d["userPresenceType"]) : -1;
-                    long pid = d.ContainsKey("placeId") && d["placeId"] != null ? Convert.ToInt64(d["placeId"]) : 0;
-                    return (true, type, pid);
+                    return resp.IsSuccessStatusCode;
                 }
 
-                return (false, -1, 0);
+                return false;
             }
             catch
             {
-                return (false, -1, 0);
+                return false;
             }
         }
 
@@ -326,13 +389,22 @@ namespace RobloxAccountManager.Services
             if (string.IsNullOrWhiteSpace(username))
                 return (false, 0, L.T("api.empty_username"));
 
-            if (long.TryParse(username.Trim(), out long numericId) && numericId > 0)
+            string trimmed = username.Trim();
+            Match profileMatch = Regex.Match(trimmed, @"/users/(\d+)");
+            if (profileMatch.Success && long.TryParse(profileMatch.Groups[1].Value, out long profileId) && profileId > 0)
+                return (true, profileId, string.Empty);
+
+            string cleaned = trimmed.TrimStart('@').Trim();
+            if (string.IsNullOrEmpty(cleaned))
+                return (false, 0, L.T("api.empty_username"));
+
+            if (long.TryParse(cleaned, out long numericId) && numericId > 0)
                 return (true, numericId, string.Empty);
 
             try
             {
                 var serializer = new JavaScriptSerializer();
-                string payload = serializer.Serialize(new { usernames = new[] { username.Trim() }, excludeBannedUsers = false });
+                string payload = serializer.Serialize(new { usernames = new[] { cleaned }, excludeBannedUsers = false });
                 using var req = new HttpRequestMessage(HttpMethod.Post, "https://users.roblox.com/v1/usernames/users")
                 {
                     Content = new StringContent(payload, Encoding.UTF8, "application/json")

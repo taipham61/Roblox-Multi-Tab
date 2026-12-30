@@ -288,6 +288,57 @@ namespace RobloxAccountManager.Services
             return false;
         }
 
+        public static bool TryGetActiveTrackedSession(long userId, out long placeId, out string jobIdOrVip, out int pid)
+        {
+            placeId = 0;
+            jobIdOrVip = string.Empty;
+            pid = 0;
+            if (userId <= 0) return false;
+
+            string trackerId;
+            int lastPid;
+            lock (SessionLock)
+            {
+                if (!Sessions.TryGetValue(userId, out TrackedLaunchSession ses))
+                    return false;
+                placeId = ses.PlaceId;
+                jobIdOrVip = ses.JobIdOrVip ?? string.Empty;
+                trackerId = ses.BrowserTrackerId ?? string.Empty;
+                lastPid = ses.LastKnownPid;
+            }
+
+            var alivePids = new HashSet<int>();
+            foreach (Process proc in Process.GetProcessesByName("RobloxPlayerBeta"))
+            {
+                try { alivePids.Add(proc.Id); }
+                catch { }
+                finally { proc.Dispose(); }
+            }
+
+            if (alivePids.Count == 0)
+                return false;
+
+            Dictionary<int, string> cmdMap = GetProcessCommandLinesCached(alivePids);
+            foreach (int alivePid in alivePids)
+            {
+                if (!string.IsNullOrEmpty(trackerId) &&
+                    cmdMap.TryGetValue(alivePid, out string cmd) &&
+                    RobloxLauncherService.MatchesBrowserTrackerId(cmd, trackerId))
+                {
+                    pid = alivePid;
+                    return true;
+                }
+            }
+
+            if (lastPid > 0 && alivePids.Contains(lastPid))
+            {
+                pid = lastPid;
+                return true;
+            }
+
+            return false;
+        }
+
         public static IntPtr FindWindowForAccount(Account account)
         {
             if (account == null) return IntPtr.Zero;

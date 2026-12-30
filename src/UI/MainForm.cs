@@ -1519,24 +1519,183 @@ namespace RobloxAccountManager.UI
 
         private async Task HandleFollowClickAsync()
         {
-            var targets = GetSelectedAccounts();
-            if (targets.Count == 0)
+            if (_isLaunching)
+            {
+                _launchCts?.Cancel();
+                return;
+            }
+
+            var selected = GetSelectedAccounts();
+            if (selected.Count == 0)
             {
                 MessageBox.Show(L.T("main.follow_need_account"), L.T("main.btn_follow"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            var (ok, uid, err) = await RobloxApiService.GetUserIdByUsernameAsync(_txtFollowUser.Text);
-            if (!ok)
+            string rawInput = _txtFollowUser.Text.Trim();
+            string cleaned = rawInput.TrimStart('@').Trim();
+            Account localAcc = _accounts.FirstOrDefault(a =>
+                (long.TryParse(cleaned, out long parsedId) && a.UserId == parsedId) ||
+                string.Equals(a.Username, cleaned, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(a.Alias) && string.Equals(a.Alias, cleaned, StringComparison.OrdinalIgnoreCase)));
+
+            long targetUid;
+            string targetLabel;
+            if (localAcc != null && localAcc.UserId > 0)
             {
-                MessageBox.Show(L.F("main.follow_not_found_fmt", err), L.T("main.btn_follow"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                targetUid = localAcc.UserId;
+                targetLabel = localAcc.Username;
+            }
+            else
+            {
+                var (ok, uid, err) = await RobloxApiService.GetUserIdByUsernameAsync(rawInput);
+                if (!ok)
+                {
+                    MessageBox.Show(L.F("main.follow_not_found_fmt", err), L.T("main.btn_follow"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                targetUid = uid;
+                localAcc = _accounts.FirstOrDefault(a => a.UserId == targetUid);
+                targetLabel = localAcc != null ? localAcc.Username : cleaned;
+            }
+
+            // Never close/relaunch the target account itself if the user pressed Ctrl+A or selected it
+            var followers = selected.Where(a => a.UserId != targetUid).ToList();
+            if (followers.Count == 0)
+            {
+                MessageBox.Show(L.F("main.follow_self_selected_fmt", targetLabel), L.T("main.btn_follow"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            await LaunchBatchAsync(targets, uid, string.Empty, followUser: true);
+            // Step A: Active local tracked VIP session
+            int activePid = 0;
+            if (AfkAutomationService.TryGetActiveTrackedSession(targetUid, out long sesPlace, out string sesJobOrVip, out activePid))
+            {
+                if (sesPlace > 0 && RobloxLauncherService.ParseJobOrVip(sesJobOrVip).isVip)
+                {
+                    await LaunchBatchAsync(followers, sesPlace, sesJobOrVip, followUser: false, useAccountSavedOverrides: false);
+                    return;
+                }
+            }
+
+            // Step B: Local Roblox client log (exact live placeId + jobId on this PC, immune to privacy settings)
+            if (localAcc != null || activePid > 0)
+            {
+                var (logOk, logPlace, logJob) = RobloxLauncherService.TryResolveServerFromLocalLogs(localAcc, activePid);
+                if (logOk && logPlace > 0 && !string.IsNullOrEmpty(logJob))
+                {
+                    await LaunchBatchAsync(followers, logPlace, logJob, followUser: false, useAccountSavedOverrides: false);
+                    return;
+                }
+            }
+
+            // Step C: Multi-cookie authenticated Presence API (works across devices & friends)
+            var cookies = new List<string>();
+            var seenCookies = new HashSet<string>(StringComparer.Ordinal);
+            if (localAcc != null && !string.IsNullOrWhiteSpace(localAcc.SecurityToken) && seenCookies.Add(localAcc.SecurityToken))
+                cookies.Add(localAcc.SecurityToken);
+            foreach (var a in followers)
+            {
+                if (cookies.Count >= 6) break;
+                if (!string.IsNullOrWhiteSpace(a.SecurityToken) && seenCookies.Add(a.SecurityToken))
+                    cookies.Add(a.SecurityToken);
+            }
+            foreach (var a in _accounts)
+            {
+                if (cookies.Count >= 6) break;
+                if (!string.IsNullOrWhiteSpace(a.SecurityToken) && seenCookies.Add(a.SecurityToken))
+                    cookies.Add(a.SecurityToken);
+            }
+            if (cookies.Count == 0)
+                cookies.Add(string.Empty);
+
+            int bestPresenceType = -1;
+            long bestPlaceId = 0;
+            bool selfAnswered = false;
+            foreach (string cookie in cookies)
+            {
+                var pr = await RobloxApiService.QueryUserPresenceDetailAsync(cookie, targetUid);
+                if (!pr.ok) continue;
+
+                if (pr.placeId > 0 && !string.IsNullOrEmpty(pr.gameId))
+                {
+                    await LaunchBatchAsync(followers, pr.placeId, pr.gameId, followUser: false, useAccountSavedOverrides: false);
+                    return;
+                }
+
+                bool isSelf = localAcc != null && !string.IsNullOrEmpty(cookie) && string.Equals(cookie, localAcc.SecurityToken, StringComparison.Ordinal);
+                if (isSelf)
+                {
+                    bestPresenceType = pr.presenceType;
+                    if (pr.placeId > 0) bestPlaceId = pr.placeId;
+                    selfAnswered = true;
+                }
+                else if (!selfAnswered && pr.presenceType > bestPresenceType)
+                {
+                    bestPresenceType = pr.presenceType;
+                    if (pr.placeId > 0) bestPlaceId = pr.placeId;
+                }
+            }
+
+            // Step D: Target account is in _accounts (e.g., playing on another device)
+            if (localAcc != null && !string.IsNullOrWhiteSpace(localAcc.SecurityToken))
+            {
+                if (bestPresenceType == 0 || bestPresenceType == 1)
+                {
+                    if (MessageBox.Show(L.F("main.follow_not_ingame_fmt", targetLabel, L.PresenceName(bestPresenceType)),
+                        L.T("main.btn_follow"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                        return;
+                }
+                else if (bestPresenceType == 2)
+                {
+                    if (!string.IsNullOrWhiteSpace(localAcc.SavedJobId) && RobloxLauncherService.ParseJobOrVip(localAcc.SavedJobId).isVip)
+                    {
+                        long vipPlace = bestPlaceId > 0
+                            ? bestPlaceId
+                            : (TryParsePlaceId(localAcc.SavedPlaceId, out long sp) ? sp : (TryParsePlaceId(_txtPlaceId.Text, out long mp) ? mp : 0));
+                        if (vipPlace > 0)
+                        {
+                            await LaunchBatchAsync(followers, vipPlace, localAcc.SavedJobId, followUser: false, useAccountSavedOverrides: false);
+                            return;
+                        }
+                    }
+
+                    DialogResult dr = MessageBox.Show(
+                        L.F("main.follow_unlock_privacy_fmt", targetLabel),
+                        L.T("main.btn_follow"),
+                        MessageBoxButtons.YesNoCancel,
+                        MessageBoxIcon.Question);
+                    if (dr == DialogResult.Cancel) return;
+                    if (dr == DialogResult.Yes)
+                    {
+                        bool unlocked = await RobloxApiService.EnableExperienceJoinForEveryoneAsync(localAcc.SecurityToken);
+                        if (unlocked)
+                        {
+                            await Task.Delay(1200);
+                            var recheck = await RobloxApiService.QueryUserPresenceDetailAsync(localAcc.SecurityToken, targetUid);
+                            if (recheck.ok && recheck.placeId > 0 && !string.IsNullOrEmpty(recheck.gameId))
+                            {
+                                await LaunchBatchAsync(followers, recheck.placeId, recheck.gameId, followUser: false, useAccountSavedOverrides: false);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+            else
+            {
+                // Step E: External target account not saved in this app
+                string promptMsg = bestPresenceType == 2
+                    ? L.F("main.follow_privacy_blocked_fmt", targetLabel)
+                    : L.F("main.follow_not_ingame_fmt", targetLabel, L.PresenceName(bestPresenceType));
+                if (MessageBox.Show(promptMsg, L.T("main.btn_follow"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    return;
+            }
+
+            await LaunchBatchAsync(followers, targetUid, string.Empty, followUser: true, useAccountSavedOverrides: false);
         }
 
-        private async Task LaunchBatchAsync(List<Account> targets, long defaultPlaceId, string defaultJobId, bool followUser)
+        private async Task LaunchBatchAsync(List<Account> targets, long defaultPlaceId, string defaultJobId, bool followUser, bool useAccountSavedOverrides = true)
         {
             if ((targets.Count > 1 || MultiInstanceService.GetActiveTabCount() >= 1) && !_settings.EnableMultiRoblox)
             {
@@ -1562,7 +1721,7 @@ namespace RobloxAccountManager.UI
                     var acc = targets[i];
                     long placeId = defaultPlaceId;
                     string jobId = defaultJobId;
-                    if (!followUser && targets.Count > 1)
+                    if (!followUser && useAccountSavedOverrides && targets.Count > 1)
                     {
                         if (!string.IsNullOrEmpty(acc.SavedPlaceId) && TryParsePlaceId(acc.SavedPlaceId, out long sp)) placeId = sp;
                         if (!string.IsNullOrEmpty(acc.SavedJobId)) jobId = acc.SavedJobId;

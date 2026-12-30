@@ -148,6 +148,10 @@ namespace RobloxAccountManager.Services
             ["main.join_failed_title"] = "Launch Failed",
             ["main.follow_need_account"] = "Please select at least 1 account to Follow.",
             ["main.follow_not_found_fmt"] = "Player not found: {0}",
+            ["main.follow_self_selected_fmt"] = "You only selected the target account ('{0}'). Select the other account(s) you want to follow it.",
+            ["main.follow_not_ingame_fmt"] = "Account '{0}' currently appears as '{1}' (not in a visible game server).\n\nTry following anyway?",
+            ["main.follow_unlock_privacy_fmt"] = "Account '{0}' is in a game, but its Roblox privacy setting blocks other accounts from seeing or joining its server (Error 522).\n\n• Yes: Automatically set 'Who can join me' to Everyone on '{0}' and follow now.\n• No: Try following without changing privacy.\n• Cancel: Abort.",
+            ["main.follow_privacy_blocked_fmt"] = "Account '{0}' is in a game, but its server ID is hidden by Roblox Privacy ('Friends'/'NoOne') or a private server — this causes 'User has left the experience' (Error 522).\n\nFix: Add '{0}' to Roblox Multi Tab, or set Roblox Settings → Privacy → 'Who can join me in experiences' to 'Everyone'.\n\nTry following anyway?",
 
             // SettingsForm
             ["settings.title"] = "System Settings",
@@ -508,6 +512,10 @@ namespace RobloxAccountManager.Services
             ["main.join_failed_title"] = "Không thể vào game",
             ["main.follow_need_account"] = "Vui lòng chọn ít nhất 1 tài khoản để Theo dõi.",
             ["main.follow_not_found_fmt"] = "Không tìm thấy người chơi: {0}",
+            ["main.follow_self_selected_fmt"] = "Bạn đang chỉ chọn đúng tài khoản đích ('{0}'). Hãy chọn các tài khoản khác để theo dõi tài khoản này.",
+            ["main.follow_not_ingame_fmt"] = "Tài khoản '{0}' hiện đang ở trạng thái '{1}' (chưa thấy đang ở trong server game).\n\nBạn vẫn muốn thử theo dõi không?",
+            ["main.follow_unlock_privacy_fmt"] = "Tài khoản '{0}' đang trong game, nhưng cài đặt riêng tư Roblox đang chặn tài khoản khác thấy/vào server (gây lỗi 522 'đã rời trải nghiệm').\n\n• Yes: Tự động mở quyền 'Ai có thể tham gia cùng tôi' = Mọi người cho '{0}' và theo dõi ngay.\n• No: Vẫn thử theo dõi không đổi cài đặt.\n• Cancel: Hủy.",
+            ["main.follow_privacy_blocked_fmt"] = "Tài khoản '{0}' đang trong game nhưng mã server bị ẩn do cài đặt riêng tư Roblox ('Bạn bè'/'Không ai') hoặc đang ở server VIP — đây là nguyên nhân báo 'Người chơi đã rời khỏi trải nghiệm' (lỗi 522).\n\nCách khắc phục: Thêm '{0}' vào Roblox Multi Tab, hoặc vào Cài đặt Roblox → Quyền riêng tư → 'Ai có thể tham gia cùng tôi trong trải nghiệm' chọn 'Mọi người'.\n\nVẫn muốn thử theo dõi?",
 
             // SettingsForm
             ["settings.title"] = "Cài đặt hệ thống",

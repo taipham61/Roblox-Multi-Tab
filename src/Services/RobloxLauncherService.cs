@@ -220,6 +220,158 @@ namespace RobloxAccountManager.Services
             return (false, string.Empty, string.Empty, string.Empty);
         }
 
+        public static bool TryExtractLatestServerFromLogText(string logContent, out long placeId, out string jobId)
+        {
+            placeId = 0;
+            jobId = string.Empty;
+            if (string.IsNullOrEmpty(logContent))
+                return false;
+
+            int bestIndex = -1;
+            long bestPlace = 0;
+            string bestJob = string.Empty;
+
+            foreach (Match m in Regex.Matches(logContent, @"Joining game '([0-9a-fA-F\-]{36})'\s+place\s+(\d+)", RegexOptions.IgnoreCase))
+            {
+                if (m.Index >= bestIndex &&
+                    Guid.TryParse(m.Groups[1].Value, out Guid g) &&
+                    long.TryParse(m.Groups[2].Value, out long p) && p > 0)
+                {
+                    bestIndex = m.Index;
+                    bestPlace = p;
+                    bestJob = g.ToString("D");
+                }
+            }
+
+            foreach (Match m in Regex.Matches(logContent, @"""jobId""\s*:\s*""([0-9a-fA-F\-]{36})""[^{}]{0,220}?""placeId""\s*:\s*(\d+)", RegexOptions.IgnoreCase))
+            {
+                if (m.Index >= bestIndex &&
+                    Guid.TryParse(m.Groups[1].Value, out Guid g) &&
+                    long.TryParse(m.Groups[2].Value, out long p) && p > 0)
+                {
+                    bestIndex = m.Index;
+                    bestPlace = p;
+                    bestJob = g.ToString("D");
+                }
+            }
+
+            foreach (Match m in Regex.Matches(logContent, @"""placeId""\s*:\s*(\d+)[^{}]{0,220}?""jobId""\s*:\s*""([0-9a-fA-F\-]{36})""", RegexOptions.IgnoreCase))
+            {
+                if (m.Index >= bestIndex &&
+                    long.TryParse(m.Groups[1].Value, out long p) && p > 0 &&
+                    Guid.TryParse(m.Groups[2].Value, out Guid g))
+                {
+                    bestIndex = m.Index;
+                    bestPlace = p;
+                    bestJob = g.ToString("D");
+                }
+            }
+
+            if (bestIndex < 0 || bestPlace <= 0 || string.IsNullOrEmpty(bestJob))
+                return false;
+
+            string tail = logContent.Substring(bestIndex);
+            if (tail.IndexOf("Connection lost", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                tail.IndexOf("Disconnected", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                tail.IndexOf("Sending disconnect", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+
+            placeId = bestPlace;
+            jobId = bestJob;
+            return true;
+        }
+
+        public static (bool ok, long placeId, string jobId) TryResolveServerFromLocalLogs(Account targetAccount, int knownPid = 0)
+        {
+            try
+            {
+                string logDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    @"Roblox\logs");
+                if (!Directory.Exists(logDir))
+                    return (false, 0, string.Empty);
+
+                var procs = Process.GetProcessesByName("RobloxPlayerBeta");
+                int activeCount = procs.Length;
+                int targetPid = knownPid;
+                DateTime targetStartUtc = DateTime.MinValue;
+
+                try
+                {
+                    foreach (Process p in procs)
+                    {
+                        try
+                        {
+                            if (targetPid == 0 && targetAccount != null && !string.IsNullOrEmpty(targetAccount.BrowserTrackerId))
+                            {
+                                string cmd = GetCommandLineSafe(p.Id);
+                                if (MatchesBrowserTrackerId(cmd, targetAccount.BrowserTrackerId))
+                                    targetPid = p.Id;
+                            }
+                            if ((targetPid > 0 && p.Id == targetPid) || (targetPid == 0 && activeCount == 1))
+                            {
+                                targetStartUtc = p.StartTime.ToUniversalTime();
+                            }
+                        }
+                        catch { }
+                    }
+                }
+                finally
+                {
+                    foreach (Process p in procs) p.Dispose();
+                }
+
+                var logFiles = Directory.GetFiles(logDir, "*_Player_*_last.log")
+                    .Where(f => f.IndexOf("CrashHandler", StringComparison.OrdinalIgnoreCase) < 0)
+                    .Select(f => new FileInfo(f))
+                    .OrderByDescending(fi => fi.LastWriteTimeUtc)
+                    .Take(12)
+                    .ToList();
+
+                foreach (var fi in logFiles)
+                {
+                    string text;
+                    try
+                    {
+                        using var fs = new FileStream(fi.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        using var sr = new StreamReader(fs);
+                        text = sr.ReadToEnd();
+                    }
+                    catch { continue; }
+
+                    bool owned = false;
+                    if (targetAccount != null && !string.IsNullOrEmpty(targetAccount.BrowserTrackerId) &&
+                        text.IndexOf(targetAccount.BrowserTrackerId, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        owned = true;
+                    }
+                    else if (targetAccount != null && targetAccount.UserId > 0 &&
+                        (text.IndexOf("\"UserId\":" + targetAccount.UserId, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         text.IndexOf("userid=" + targetAccount.UserId, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         text.IndexOf("user_" + targetAccount.UserId, StringComparison.OrdinalIgnoreCase) >= 0))
+                    {
+                        owned = true;
+                    }
+                    else if (activeCount == 1 && targetStartUtc != DateTime.MinValue)
+                    {
+                        double diffSec = (fi.CreationTimeUtc - targetStartUtc).TotalSeconds;
+                        if (diffSec >= -15.0 && diffSec <= 30.0)
+                            owned = true;
+                    }
+
+                    if (!owned) continue;
+
+                    if (TryExtractLatestServerFromLogText(text, out long pId, out string jId))
+                        return (true, pId, jId);
+                }
+            }
+            catch { }
+
+            return (false, 0, string.Empty);
+        }
+
         public static async Task CloseExistingAccountTabAsync(string browserTrackerId)
         {
             if (string.IsNullOrEmpty(browserTrackerId)) return;
@@ -297,7 +449,7 @@ namespace RobloxAccountManager.Services
             }
             else if (followUser)
             {
-                placeLauncherUrl = $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestFollowUser&userId={placeId}";
+                placeLauncherUrl = $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestFollowUser&browserTrackerId={trackerId}&userId={placeId}&isPlayTogetherGame=false";
             }
             else
             {
