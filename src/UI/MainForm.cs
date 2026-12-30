@@ -65,7 +65,7 @@ namespace RobloxAccountManager.UI
         private readonly ContextMenuStrip _multiMenu;
 
         private ToolStripMenuItem _mAppLogin, _mAppImport, _mCookie, _mWeb;
-        private ToolStripMenuItem _mMultiToggle, _mUnlockNow, _mDirect, _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist, _mGrid, _mCascade, _mAfkTiles, _mTrimRam, _mMin, _mCloseAll;
+        private ToolStripMenuItem _mMultiToggle, _mUnlockNow, _mDirect, _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist, _mGrid, _mCascade, _mAfkTiles, _mRestoreBorders, _mTrimRam, _mMin, _mCloseAll;
         private ToolStripMenuItem _mCtxJoin, _mCtxMoveGroup, _mCtxToggleGroup, _mCtxRefresh, _mCtxRobux, _mCtxCopyUser, _mCtxCopyId, _mCtxCopyCookie, _mCtxDelete;
 
         private string _availableUpdateUrl = UpdateCheckerService.ReleasesPageUrl;
@@ -656,6 +656,7 @@ namespace RobloxAccountManager.UI
             _mGrid = new ToolStripMenuItem();
             _mCascade = new ToolStripMenuItem();
             _mAfkTiles = new ToolStripMenuItem();
+            _mRestoreBorders = new ToolStripMenuItem();
             _mTrimRam = new ToolStripMenuItem();
             _mMin = new ToolStripMenuItem();
             _mCloseAll = new ToolStripMenuItem();
@@ -669,6 +670,7 @@ namespace RobloxAccountManager.UI
                 _mAutoRelaunchToggle.Checked = _settings.EnableAutoRelaunch;
                 _mRenameWinToggle.Checked = _settings.RenameWindowsToAccount;
                 _mClearWatchlist.Text = L.F("multi.menu_clear_watch_fmt", AfkAutomationService.TrackedSessionCount);
+                _mAfkTiles.Text = L.F("multi.menu_afk_tiles_fmt", _settings.AfkTileWidth, _settings.AfkTileHeight);
                 int count = MultiInstanceService.GetActiveTabCount();
                 _mGrid.Text = L.F("multi.menu_grid_fmt", count);
                 _mCloseAll.Text = L.F("multi.menu_close_all_fmt", count);
@@ -752,8 +754,21 @@ namespace RobloxAccountManager.UI
             };
             _mAfkTiles.Click += (s, e) =>
             {
-                if (GameOptimizerService.ArrangeAfkCompactTiles(Screen.FromControl(this)) == 0)
+                if (GameOptimizerService.ArrangeAfkCompactTiles(
+                    Screen.FromControl(this),
+                    _settings.AfkTileWidth,
+                    _settings.AfkTileHeight,
+                    _settings.AfkBorderlessCompact) == 0)
+                {
                     MessageBox.Show(L.T("multi.no_tabs_arrange"), L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            };
+            _mRestoreBorders.Click += (s, e) =>
+            {
+                int restored = GameOptimizerService.RestoreWindowBorders();
+                MessageBox.Show(
+                    restored > 0 ? L.F("multi.restore_borders_done_fmt", restored) : L.T("multi.restore_borders_none"),
+                    L.T("main.btn_multitab"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
             _mTrimRam.Click += (s, e) =>
             {
@@ -782,7 +797,7 @@ namespace RobloxAccountManager.UI
                 new ToolStripSeparator(),
                 _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist,
                 new ToolStripSeparator(),
-                _mGrid, _mCascade, _mAfkTiles, _mTrimRam, _mMin, _mCloseAll
+                _mGrid, _mCascade, _mAfkTiles, _mRestoreBorders, _mTrimRam, _mMin, _mCloseAll
             });
             return menu;
         }
@@ -899,7 +914,8 @@ namespace RobloxAccountManager.UI
             _mAutoRelaunchToggle.Text = L.T("multi.menu_auto_relaunch");
             _mRenameWinToggle.Text = L.T("multi.menu_rename_win");
             _mCascade.Text = L.T("multi.menu_cascade");
-            _mAfkTiles.Text = L.T("multi.menu_afk_tiles");
+            _mAfkTiles.Text = L.F("multi.menu_afk_tiles_fmt", _settings.AfkTileWidth, _settings.AfkTileHeight);
+            _mRestoreBorders.Text = L.T("multi.menu_restore_borders");
             _mTrimRam.Text = L.T("multi.menu_trim_ram");
             _mMin.Text = L.T("multi.menu_minimize");
 
@@ -1507,7 +1523,11 @@ namespace RobloxAccountManager.UI
                 {
                     await MultiInstanceService.WaitForNewInstanceAndUnlockAsync(lastBefore, 20, ct);
                     await Task.Delay(1500, ct);
-                    GameOptimizerService.ArrangeAfkCompactTiles(Screen.FromControl(this));
+                    GameOptimizerService.ArrangeAfkCompactTiles(
+                        Screen.FromControl(this),
+                        _settings.AfkTileWidth,
+                        _settings.AfkTileHeight,
+                        _settings.AfkBorderlessCompact);
                 }
 
                 if (failures.Count > 0)

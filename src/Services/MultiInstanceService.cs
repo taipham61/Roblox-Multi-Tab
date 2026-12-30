@@ -605,21 +605,29 @@ namespace RobloxAccountManager.Services
                 int count = windows.Count;
                 if (count == 0) return 0;
 
+                GameOptimizerService.RestoreWindowBorders();
+
                 Rectangle area = (targetScreen ?? Screen.PrimaryScreen).WorkingArea;
                 int cols = (int)Math.Ceiling(Math.Sqrt(count));
                 int rows = (int)Math.Ceiling((double)count / cols);
-                int cellW = Math.Max(area.Width / cols, 320);
-                int cellH = Math.Max(area.Height / rows, 240);
+                int cellW = Math.Max(area.Width / cols, 160);
+                int cellH = Math.Max(area.Height / rows, 120);
 
                 for (int i = 0; i < count; i++)
                 {
                     IntPtr hWnd = windows[i].MainWindowHandle;
                     if (hWnd == IntPtr.Zero) continue;
-                    if (IsIconic(hWnd)) ShowWindow(hWnd, SW_RESTORE);
 
                     int col = i % cols;
                     int row = i / cols;
-                    MoveWindow(hWnd, area.Left + col * cellW, area.Top + row * cellH, cellW, cellH, true);
+                    GameOptimizerService.ForceResizeWindow(
+                        hWnd,
+                        area.Left + col * cellW,
+                        area.Top + row * cellH,
+                        cellW,
+                        cellH,
+                        forceBorderless: false,
+                        autoBorderlessIfClamped: true);
                 }
 
                 return count;
@@ -637,6 +645,8 @@ namespace RobloxAccountManager.Services
             {
                 int count = windows.Count;
                 if (count == 0) return 0;
+
+                GameOptimizerService.RestoreWindowBorders();
 
                 Rectangle area = (targetScreen ?? Screen.PrimaryScreen).WorkingArea;
                 int winW = Math.Max((int)(area.Width * 0.65), 640);

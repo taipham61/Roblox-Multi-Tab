@@ -23,6 +23,17 @@ namespace RobloxAccountManager.Services
         private const uint PROCESS_POWER_THROTTLING_CURRENT_VERSION = 1;
         private const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1;
         private const int SW_RESTORE = 9;
+        private const int GWL_STYLE = -16;
+        private const long WS_CAPTION = 0x00C00000L;
+        private const long WS_THICKFRAME = 0x00040000L;
+        private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOMOVE = 0x0002;
+        private const uint SWP_NOZORDER = 0x0004;
+        private const uint SWP_NOACTIVATE = 0x0010;
+        private const uint SWP_FRAMECHANGED = 0x0020;
+        private const uint SWP_SHOWWINDOW = 0x0040;
+        private const uint SWP_NOSENDCHANGING = 0x0400;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct PROCESS_POWER_THROTTLING_STATE
@@ -30,6 +41,17 @@ namespace RobloxAccountManager.Services
             public uint Version;
             public uint ControlMask;
             public uint StateMask;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+            public int Width => Right - Left;
+            public int Height => Bottom - Top;
         }
 
         [DllImport("psapi.dll", SetLastError = true)]
@@ -54,10 +76,50 @@ namespace RobloxAccountManager.Services
         private static extern bool IsIconic(IntPtr hWnd);
 
         [DllImport("user32.dll")]
+        private static extern bool IsZoomed(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
         private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+        private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
+        private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+        private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
+        private static extern int SetWindowLong32(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
+
+        private static IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex)
+        {
+            return IntPtr.Size == 8 ? GetWindowLongPtr64(hWnd, nIndex) : new IntPtr(GetWindowLong32(hWnd, nIndex));
+        }
+
+        private static IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong)
+        {
+            return IntPtr.Size == 8 ? SetWindowLongPtr64(hWnd, nIndex, dwNewLong) : new IntPtr(SetWindowLong32(hWnd, nIndex, dwNewLong.ToInt32()));
+        }
+
+        private static readonly object StyleLock = new object();
+        private static readonly Dictionary<IntPtr, IntPtr> SavedWindowStyles = new Dictionary<IntPtr, IntPtr>();
 
         private static readonly object SyncLock = new object();
         private static AppSettings _settings;
@@ -247,6 +309,9 @@ namespace RobloxAccountManager.Services
                 s.RamTrimIntervalSeconds = 90;
                 s.CpuPriorityMode = "Normal";
                 s.CompactAfkWindow = false;
+                s.AfkTileWidth = 320;
+                s.AfkTileHeight = 200;
+                s.AfkBorderlessCompact = true;
                 s.EnableMaxAlts = false;
                 s.UnlockFps = true;
                 s.MaxFps = 60;
@@ -264,6 +329,9 @@ namespace RobloxAccountManager.Services
                 s.RamTrimIntervalSeconds = 60;
                 s.CpuPriorityMode = "BelowNormal";
                 s.CompactAfkWindow = false;
+                s.AfkTileWidth = 360;
+                s.AfkTileHeight = 230;
+                s.AfkBorderlessCompact = true;
                 s.EnableMaxAlts = true;
                 s.UnlockFps = true;
                 s.MaxFps = 30;
@@ -281,6 +349,9 @@ namespace RobloxAccountManager.Services
                 s.RamTrimIntervalSeconds = 45;
                 s.CpuPriorityMode = "BelowNormal";
                 s.CompactAfkWindow = true;
+                s.AfkTileWidth = 280;
+                s.AfkTileHeight = 180;
+                s.AfkBorderlessCompact = true;
                 s.EnableMaxAlts = true;
                 s.UnlockFps = true;
                 s.MaxFps = 15;
@@ -300,6 +371,9 @@ namespace RobloxAccountManager.Services
                 s.RamTrimIntervalSeconds = 60;
                 s.CpuPriorityMode = "Normal";
                 s.CompactAfkWindow = false;
+                s.AfkTileWidth = 320;
+                s.AfkTileHeight = 200;
+                s.AfkBorderlessCompact = true;
                 s.EnableMaxAlts = false;
                 s.UnlockFps = false;
                 s.MaxFps = 120;
@@ -811,7 +885,135 @@ namespace RobloxAccountManager.Services
             return updated;
         }
 
-        public static int ArrangeAfkCompactTiles(Screen targetScreen = null, int tileW = 480, int tileH = 300)
+        private static void PruneDeadWindowStyles()
+        {
+            var dead = SavedWindowStyles.Keys.Where(h => h == IntPtr.Zero || !IsWindow(h)).ToList();
+            foreach (var h in dead)
+                SavedWindowStyles.Remove(h);
+        }
+
+        private static bool ApplyBorderlessStyle(IntPtr hWnd)
+        {
+            if (hWnd == IntPtr.Zero || !IsWindow(hWnd)) return false;
+            try
+            {
+                IntPtr stylePtr = GetWindowLongPtr(hWnd, GWL_STYLE);
+                long style = stylePtr.ToInt64();
+                lock (StyleLock)
+                {
+                    PruneDeadWindowStyles();
+                    if (!SavedWindowStyles.ContainsKey(hWnd))
+                        SavedWindowStyles[hWnd] = stylePtr;
+                }
+
+                long newStyle = style & ~(WS_CAPTION | WS_THICKFRAME);
+                if (newStyle != style)
+                {
+                    SetWindowLongPtr(hWnd, GWL_STYLE, new IntPtr(newStyle));
+                    SetWindowPos(hWnd, IntPtr.Zero, 0, 0, 0, 0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                    return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static void GetDwmBorderDelta(IntPtr hWnd, out int left, out int top, out int right, out int bottom)
+        {
+            left = 0;
+            top = 0;
+            right = 0;
+            bottom = 0;
+            try
+            {
+                if (!GetWindowRect(hWnd, out RECT wr)) return;
+                if (DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT fr, Marshal.SizeOf(typeof(RECT))) != 0) return;
+
+                int dl = fr.Left - wr.Left;
+                int dt = fr.Top - wr.Top;
+                int dr = wr.Right - fr.Right;
+                int db = wr.Bottom - fr.Bottom;
+
+                if (dl >= 0 && dt >= 0 && dr >= 0 && db >= 0 && dl <= 40 && dt <= 40 && dr <= 40 && db <= 40)
+                {
+                    left = dl;
+                    top = dt;
+                    right = dr;
+                    bottom = db;
+                }
+            }
+            catch { }
+        }
+
+        public static Rectangle ForceResizeWindow(
+            IntPtr hWnd,
+            int targetX,
+            int targetY,
+            int targetW,
+            int targetH,
+            bool forceBorderless,
+            bool autoBorderlessIfClamped = true)
+        {
+            if (hWnd == IntPtr.Zero || !IsWindow(hWnd))
+                return new Rectangle(targetX, targetY, targetW, targetH);
+
+            if (IsIconic(hWnd) || IsZoomed(hWnd))
+            {
+                ShowWindow(hWnd, SW_RESTORE);
+                System.Threading.Thread.Sleep(40);
+            }
+
+            if (forceBorderless)
+                ApplyBorderlessStyle(hWnd);
+
+            GetDwmBorderDelta(hWnd, out int dl, out int dt, out int dr, out int db);
+            uint flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOSENDCHANGING;
+            SetWindowPos(hWnd, IntPtr.Zero, targetX - dl, targetY - dt, targetW + dl + dr, targetH + dt + db, flags);
+
+            if (GetWindowRect(hWnd, out RECT actual))
+            {
+                if (autoBorderlessIfClamped && !forceBorderless &&
+                    (actual.Width > targetW + 24 || actual.Height > targetH + 24))
+                {
+                    ApplyBorderlessStyle(hWnd);
+                    GetDwmBorderDelta(hWnd, out dl, out dt, out dr, out db);
+                    SetWindowPos(hWnd, IntPtr.Zero, targetX - dl, targetY - dt, targetW + dl + dr, targetH + dt + db, flags);
+                    GetWindowRect(hWnd, out actual);
+                }
+                return Rectangle.FromLTRB(actual.Left + dl, actual.Top + dt, actual.Right - dr, actual.Bottom - db);
+            }
+
+            return new Rectangle(targetX, targetY, targetW, targetH);
+        }
+
+        public static int RestoreWindowBorders()
+        {
+            List<KeyValuePair<IntPtr, IntPtr>> snapshot;
+            lock (StyleLock)
+            {
+                PruneDeadWindowStyles();
+                snapshot = SavedWindowStyles.ToList();
+                SavedWindowStyles.Clear();
+            }
+
+            int restored = 0;
+            foreach (var kv in snapshot)
+            {
+                try
+                {
+                    if (kv.Key == IntPtr.Zero || !IsWindow(kv.Key)) continue;
+                    SetWindowLongPtr(kv.Key, GWL_STYLE, kv.Value);
+                    SetWindowPos(kv.Key, IntPtr.Zero, 0, 0, 0, 0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                    restored++;
+                }
+                catch { }
+            }
+            return restored;
+        }
+
+        public static int ArrangeAfkCompactTiles(Screen targetScreen = null, int tileW = 320, int tileH = 200, bool borderless = true)
         {
             var windows = MultiInstanceService.GetActiveRobloxWindows();
             try
@@ -819,18 +1021,21 @@ namespace RobloxAccountManager.Services
                 int count = windows.Count;
                 if (count == 0) return 0;
 
-                Rectangle area = (targetScreen ?? Screen.PrimaryScreen).WorkingArea;
-                int cols = Math.Max(1, area.Width / tileW);
-                int rowsNeeded = (int)Math.Ceiling((double)count / cols);
-                int actualW = tileW;
-                int actualH = tileH;
+                int desiredW = Math.Max(160, Math.Min(tileW, 1200));
+                int desiredH = Math.Max(120, Math.Min(tileH, 900));
 
-                if (rowsNeeded * tileH > area.Height)
+                Rectangle area = (targetScreen ?? Screen.PrimaryScreen).WorkingArea;
+                int cols = Math.Max(1, area.Width / desiredW);
+                int rowsNeeded = (int)Math.Ceiling((double)count / cols);
+                int actualW = desiredW;
+                int actualH = desiredH;
+
+                if (rowsNeeded * desiredH > area.Height)
                 {
                     int bestCols = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(count)));
                     int bestRows = (int)Math.Ceiling((double)count / bestCols);
-                    actualW = Math.Max(320, Math.Min(tileW, area.Width / bestCols));
-                    actualH = Math.Max(200, Math.Min(tileH, area.Height / bestRows));
+                    actualW = Math.Max(160, Math.Min(desiredW, area.Width / bestCols));
+                    actualH = Math.Max(120, Math.Min(desiredH, area.Height / bestRows));
                     cols = bestCols;
                 }
 
@@ -838,11 +1043,17 @@ namespace RobloxAccountManager.Services
                 {
                     IntPtr hWnd = windows[i].MainWindowHandle;
                     if (hWnd == IntPtr.Zero) continue;
-                    if (IsIconic(hWnd)) ShowWindow(hWnd, SW_RESTORE);
 
                     int col = i % cols;
                     int row = i / cols;
-                    MoveWindow(hWnd, area.Left + col * actualW, area.Top + row * actualH, actualW, actualH, true);
+                    ForceResizeWindow(
+                        hWnd,
+                        area.Left + col * actualW,
+                        area.Top + row * actualH,
+                        actualW,
+                        actualH,
+                        forceBorderless: borderless,
+                        autoBorderlessIfClamped: true);
                 }
 
                 return count;

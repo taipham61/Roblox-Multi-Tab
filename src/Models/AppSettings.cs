@@ -25,6 +25,9 @@ namespace RobloxAccountManager.Models
         public int RamTrimIntervalSeconds { get; set; } = 60;
         public string CpuPriorityMode { get; set; } = "Normal";
         public bool CompactAfkWindow { get; set; } = false;
+        public int AfkTileWidth { get; set; } = 320;
+        public int AfkTileHeight { get; set; } = 200;
+        public bool AfkBorderlessCompact { get; set; } = true;
         public bool EnableMaxAlts { get; set; } = false;
         public bool RenameWindowsToAccount { get; set; } = true;
         public bool EnableAntiAfk { get; set; } = false;

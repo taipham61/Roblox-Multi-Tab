@@ -37,6 +37,9 @@ namespace RobloxAccountManager.UI
         private readonly NumericUpDown _numInterval;
         private readonly ComboBox _cmbPriority;
         private readonly CheckBox _chkCompact;
+        private readonly NumericUpDown _numTileW;
+        private readonly NumericUpDown _numTileH;
+        private readonly CheckBox _chkBorderless;
         private readonly CheckBox _chkMaxAlts;
 
         private readonly Label _lblAfkStatus;
@@ -182,7 +185,11 @@ namespace RobloxAccountManager.UI
             _cmbPriority = new ComboBox { Location = new Point(182, 63), Size = new Size(216, 24), DropDownStyle = ComboBoxStyle.DropDownList };
             _cmbPriority.Items.AddRange(new object[] { L.T("opt.prio_normal"), L.T("opt.prio_below"), L.T("opt.prio_idle") });
 
-            _chkCompact = new CheckBox { Text = L.T("opt.chk_compact"), Location = new Point(14, 95), AutoSize = true, UseMnemonic = false };
+            _chkCompact = new CheckBox { Text = L.T("opt.chk_compact"), Location = new Point(14, 94), AutoSize = true, UseMnemonic = false };
+            _numTileW = new NumericUpDown { Location = new Point(166, 91), Size = new Size(54, 24), Minimum = 160, Maximum = 800, Value = 320 };
+            var lblTileX = new Label { Text = "×", Location = new Point(223, 94), AutoSize = true, Tag = "Muted" };
+            _numTileH = new NumericUpDown { Location = new Point(236, 91), Size = new Size(54, 24), Minimum = 120, Maximum = 600, Value = 200 };
+            _chkBorderless = new CheckBox { Text = L.T("opt.chk_borderless"), Location = new Point(298, 94), AutoSize = true, UseMnemonic = false };
             _chkMaxAlts = new CheckBox { Text = L.T("opt.chk_max_alts"), Location = new Point(14, 120), AutoSize = true, UseMnemonic = false };
 
             var btnTrimNow = new ModernButton
@@ -212,7 +219,10 @@ namespace RobloxAccountManager.UI
             };
             btnAfkGrid.Click += (s, e) =>
             {
-                if (GameOptimizerService.ArrangeAfkCompactTiles(Screen.FromControl(this)) == 0)
+                int tw = (int)_numTileW.Value;
+                int th = (int)_numTileH.Value;
+                bool borderless = _chkBorderless.Checked;
+                if (GameOptimizerService.ArrangeAfkCompactTiles(Screen.FromControl(this), tw, th, borderless) == 0)
                     MessageBox.Show(L.T("multi.no_tabs_arrange"), L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
@@ -232,7 +242,7 @@ namespace RobloxAccountManager.UI
             cardRam.Controls.AddRange(new Control[]
             {
                 lblRamTitle, _lblRamBadge, _chkAutoTrim, lblInterval, _numInterval,
-                lblPriority, _cmbPriority, _chkCompact, _chkMaxAlts,
+                lblPriority, _cmbPriority, _chkCompact, _numTileW, lblTileX, _numTileH, _chkBorderless, _chkMaxAlts,
                 btnTrimNow, btnAfkGrid, btnCleanCache
             });
             Controls.Add(cardRam);
@@ -402,6 +412,9 @@ namespace RobloxAccountManager.UI
             _numInterval.ValueChanged += markCustom;
             _cmbPriority.SelectedIndexChanged += markCustom;
             _chkCompact.CheckedChanged += markCustom;
+            _numTileW.ValueChanged += markCustom;
+            _numTileH.ValueChanged += markCustom;
+            _chkBorderless.CheckedChanged += markCustom;
             _chkMaxAlts.CheckedChanged += markCustom;
 
             _memTimer = new System.Windows.Forms.Timer { Interval = 2000, Enabled = true };
@@ -470,6 +483,9 @@ namespace RobloxAccountManager.UI
                 _numInterval.Value = Math.Max(15, Math.Min(600, s.RamTrimIntervalSeconds));
                 _cmbPriority.SelectedIndex = PriorityToIndex(s.CpuPriorityMode);
                 _chkCompact.Checked = s.CompactAfkWindow;
+                _numTileW.Value = Math.Max(160, Math.Min(800, s.AfkTileWidth <= 0 ? 320 : s.AfkTileWidth));
+                _numTileH.Value = Math.Max(120, Math.Min(600, s.AfkTileHeight <= 0 ? 200 : s.AfkTileHeight));
+                _chkBorderless.Checked = s.AfkBorderlessCompact;
                 _chkMaxAlts.Checked = s.EnableMaxAlts;
 
                 _chkAntiAfk.Checked = s.EnableAntiAfk;
@@ -504,6 +520,9 @@ namespace RobloxAccountManager.UI
             s.RamTrimIntervalSeconds = (int)_numInterval.Value;
             s.CpuPriorityMode = IndexToPriority(_cmbPriority.SelectedIndex);
             s.CompactAfkWindow = _chkCompact.Checked;
+            s.AfkTileWidth = (int)_numTileW.Value;
+            s.AfkTileHeight = (int)_numTileH.Value;
+            s.AfkBorderlessCompact = _chkBorderless.Checked;
             s.EnableMaxAlts = _chkMaxAlts.Checked;
 
             s.EnableAntiAfk = _chkAntiAfk.Checked;
