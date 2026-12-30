@@ -6,7 +6,7 @@ namespace RobloxAccountManager.Models
         public bool DirectJoin { get; set; } = false;
         public string RobloxClientMode { get; set; } = "AutoGlobal";
         public string CustomRobloxExePath { get; set; } = string.Empty;
-        public int LaunchDelaySeconds { get; set; } = 5;
+        public int LaunchDelaySeconds { get; set; } = 8;
         public bool AutoCloseSameAccount { get; set; } = true;
         public bool HideUsernames { get; set; } = false;
         public bool ShowGroups { get; set; } = true;
@@ -27,8 +27,8 @@ namespace RobloxAccountManager.Models
         public bool VeryLowMemoryPriority { get; set; } = false;
         public string CpuPriorityMode { get; set; } = "Normal";
         public bool CompactAfkWindow { get; set; } = false;
-        public int AfkTileWidth { get; set; } = 320;
-        public int AfkTileHeight { get; set; } = 200;
+        public int AfkTileWidth { get; set; } = 360;
+        public int AfkTileHeight { get; set; } = 230;
         public bool AfkBorderlessCompact { get; set; } = true;
         public bool EnableMaxAlts { get; set; } = false;
         public bool RenameWindowsToAccount { get; set; } = true;
@@ -57,6 +57,7 @@ namespace RobloxAccountManager.Models
 
         public string Language { get; set; } = "en";
         public int ThemeSchemaVersion { get; set; } = 2;
+        public int OptimizerSafetyVersion { get; set; } = 2;
 
         public bool IsDarkMode { get; set; } = true;
         public string BackgroundHex { get; set; } = "#0E1118";

@@ -185,8 +185,8 @@ namespace RobloxAccountManager.UI
             _numInterval = new NumericUpDown { Location = new Point(422, 33), Size = new Size(74, 24), Minimum = 15, Maximum = 600, Value = 60 };
 
             _chkHardRamCap = new CheckBox { Text = L.T("opt.chk_hard_ram_cap"), Location = new Point(14, 64), AutoSize = true, UseMnemonic = false };
-            _numRamCapMb = new NumericUpDown { Location = new Point(206, 61), Size = new Size(66, 24), Minimum = 150, Maximum = 2048, Value = 300 };
-            int[] ramChips = { 200, 300, 400, 600 };
+            _numRamCapMb = new NumericUpDown { Location = new Point(206, 61), Size = new Size(66, 24), Minimum = 250, Maximum = 2048, Value = 450 };
+            int[] ramChips = { 350, 450, 600, 800 };
             for (int i = 0; i < ramChips.Length; i++)
             {
                 int val = ramChips[i];
@@ -219,9 +219,9 @@ namespace RobloxAccountManager.UI
             {
                 Text = L.T("opt.btn_trim_now"),
                 Location = new Point(14, 178),
-                Size = new Size(114, 30),
+                Size = new Size(92, 30),
                 Variant = ButtonVariant.SecondaryCyan,
-                Font = new Font("Segoe UI", 8.6f, FontStyle.Bold)
+                Font = new Font("Segoe UI", 8.1f, FontStyle.Bold)
             };
             btnTrimNow.Click += (s, e) =>
             {
@@ -236,10 +236,10 @@ namespace RobloxAccountManager.UI
             var btnDeepRam = new ModernButton
             {
                 Text = L.T("opt.btn_deep_ram"),
-                Location = new Point(136, 178),
-                Size = new Size(116, 30),
+                Location = new Point(112, 178),
+                Size = new Size(92, 30),
                 Variant = ButtonVariant.PrimaryGradient,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold)
+                Font = new Font("Segoe UI", 8.0f, FontStyle.Bold)
             };
             btnDeepRam.Click += async (s, e) =>
             {
@@ -264,9 +264,10 @@ namespace RobloxAccountManager.UI
             var btnAfkGrid = new ModernButton
             {
                 Text = L.T("opt.btn_afk_grid"),
-                Location = new Point(260, 178),
-                Size = new Size(114, 30),
-                Variant = ButtonVariant.Neutral
+                Location = new Point(210, 178),
+                Size = new Size(92, 30),
+                Variant = ButtonVariant.Neutral,
+                Font = new Font("Segoe UI", 8.0f)
             };
             btnAfkGrid.Click += (s, e) =>
             {
@@ -277,12 +278,29 @@ namespace RobloxAccountManager.UI
                     MessageBox.Show(L.T("multi.no_tabs_arrange"), L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
+            var btnRestoreWin = new ModernButton
+            {
+                Text = L.T("opt.btn_restore_win"),
+                Location = new Point(308, 178),
+                Size = new Size(92, 30),
+                Variant = ButtonVariant.Neutral,
+                Font = new Font("Segoe UI", 8.0f)
+            };
+            btnRestoreWin.Click += (s, e) =>
+            {
+                int restored = GameOptimizerService.RestoreWindowBorders(Screen.FromControl(this));
+                MessageBox.Show(
+                    restored > 0 ? L.F("multi.restore_borders_done_fmt", restored) : L.T("multi.restore_borders_none"),
+                    L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+
             var btnCleanCache = new ModernButton
             {
                 Text = L.T("opt.btn_clean_cache"),
-                Location = new Point(382, 178),
-                Size = new Size(116, 30),
-                Variant = ButtonVariant.Neutral
+                Location = new Point(406, 178),
+                Size = new Size(92, 30),
+                Variant = ButtonVariant.Neutral,
+                Font = new Font("Segoe UI", 8.0f)
             };
             btnCleanCache.Click += (s, e) =>
             {
@@ -296,7 +314,7 @@ namespace RobloxAccountManager.UI
                 _chkHardRamCap, _numRamCapMb,
                 lblPriority, _cmbPriority, _chkVeryLowMem,
                 _chkCompact, _numTileW, lblTileX, _numTileH, _chkBorderless, _chkMaxAlts,
-                btnTrimNow, btnDeepRam, btnAfkGrid, btnCleanCache
+                btnTrimNow, btnDeepRam, btnAfkGrid, btnRestoreWin, btnCleanCache
             });
             Controls.Add(cardRam);
 
@@ -423,7 +441,7 @@ namespace RobloxAccountManager.UI
                     GameOptimizerService.ApplyMaxAltsTick(_settings);
                 else
                     GameOptimizerService.ResetEfficiencyModeAll(_settings.CpuPriorityMode);
-                if (_settings.MaxRamPerTabMb >= 150 || _settings.VeryLowMemoryPriority || _settings.EnableMaxAlts)
+                if (_settings.MaxRamPerTabMb >= 250 || _settings.VeryLowMemoryPriority || _settings.EnableMaxAlts)
                     GameOptimizerService.ApplyMemoryLimitsTick(_settings, bypassGracePeriod: true);
                 else
                     GameOptimizerService.ResetMemoryLimitsAll();
@@ -541,8 +559,8 @@ namespace RobloxAccountManager.UI
 
                 _chkAutoTrim.Checked = s.AutoTrimRam;
                 _numInterval.Value = Math.Max(15, Math.Min(600, s.RamTrimIntervalSeconds));
-                _chkHardRamCap.Checked = s.MaxRamPerTabMb >= 150;
-                _numRamCapMb.Value = s.MaxRamPerTabMb >= 150 ? Math.Max(150, Math.Min(2048, s.MaxRamPerTabMb)) : 300;
+                _chkHardRamCap.Checked = s.MaxRamPerTabMb >= 250;
+                _numRamCapMb.Value = s.MaxRamPerTabMb >= 250 ? Math.Max(250, Math.Min(2048, s.MaxRamPerTabMb)) : 450;
                 _chkVeryLowMem.Checked = s.VeryLowMemoryPriority;
                 _cmbPriority.SelectedIndex = PriorityToIndex(s.CpuPriorityMode);
                 _chkCompact.Checked = s.CompactAfkWindow;

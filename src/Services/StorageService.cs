@@ -54,6 +54,18 @@ namespace RobloxAccountManager.Services
                                 loaded.Language = "en";
                                 migrated = true;
                             }
+                            if (loaded.OptimizerSafetyVersion < 2)
+                            {
+                                if ((string.Equals(loaded.GraphicsPreset, "UltraAfk", StringComparison.OrdinalIgnoreCase) && loaded.MaxRamPerTabMb <= 300) ||
+                                    (string.Equals(loaded.GraphicsPreset, "LowMultiTab", StringComparison.OrdinalIgnoreCase) && loaded.MaxRamPerTabMb <= 400))
+                                {
+                                    loaded.MaxRamPerTabMb = 0;
+                                }
+                                if (loaded.LaunchDelaySeconds == 5)
+                                    loaded.LaunchDelaySeconds = 8;
+                                loaded.OptimizerSafetyVersion = 2;
+                                migrated = true;
+                            }
                             if (migrated)
                             {
                                 try { File.WriteAllText(SettingsPath, CreateSerializer().Serialize(loaded), Encoding.UTF8); } catch { }

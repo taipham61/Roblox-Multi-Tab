@@ -120,12 +120,30 @@ namespace RobloxAccountManager.Services
                 .ToList();
         }
 
+        public static bool IsProtocolHandlerVngOrMissing()
+        {
+            try
+            {
+                string cmd = Registry.CurrentUser.OpenSubKey(@"Software\Classes\roblox-player\shell\open\command")?.GetValue("")?.ToString()
+                          ?? Registry.ClassesRoot.OpenSubKey(@"roblox-player\shell\open\command")?.GetValue("")?.ToString();
+                if (string.IsNullOrWhiteSpace(cmd))
+                    return true;
+                return IsVngPath(cmd);
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
         public static bool ShouldUseDirectLaunch(AppSettings settings)
         {
-            if (settings == null) return false;
+            if (settings == null) return IsProtocolHandlerVngOrMissing();
             if (settings.DirectJoin) return true;
             string mode = string.IsNullOrWhiteSpace(settings.RobloxClientMode) ? "AutoGlobal" : settings.RobloxClientMode;
-            return !string.Equals(mode, "AutoGlobal", StringComparison.OrdinalIgnoreCase);
+            if (!string.Equals(mode, "AutoGlobal", StringComparison.OrdinalIgnoreCase))
+                return true;
+            return IsProtocolHandlerVngOrMissing();
         }
 
         public static string ResolveRobloxExecutablePath(AppSettings settings)
@@ -258,7 +276,7 @@ namespace RobloxAccountManager.Services
                 jobId = await RobloxApiService.GetRandomServerJobIdAsync(placeId);
             }
 
-            var (ticketOk, ticket, ticketErr) = await RobloxApiService.GetCsrfAndAuthTicketAsync(account.SecurityToken);
+            var (ticketOk, ticket, ticketErr) = await RobloxApiService.GetCsrfAndAuthTicketAsync(account.SecurityToken, followUser ? 0 : placeId);
             if (!ticketOk)
                 return (false, $"[{account.Username}] {ticketErr}");
 
@@ -295,7 +313,14 @@ namespace RobloxAccountManager.Services
                 {
                     string exe = ResolveRobloxExecutablePath(settings);
                     if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
-                        return (false, L.T("launch.selected_version_not_found"));
+                    {
+                        string mode = settings == null || string.IsNullOrWhiteSpace(settings.RobloxClientMode)
+                            ? "AutoGlobal"
+                            : settings.RobloxClientMode.Trim();
+                        return (false, string.Equals(mode, "AutoGlobal", StringComparison.OrdinalIgnoreCase)
+                            ? L.T("launch.global_exe_not_found")
+                            : L.T("launch.selected_version_not_found"));
+                    }
 
                     var psi = new ProcessStartInfo(exe)
                     {
@@ -303,15 +328,20 @@ namespace RobloxAccountManager.Services
                         WorkingDirectory = Path.GetDirectoryName(exe),
                         Arguments = $"--app -t {ticket} -j \"{placeLauncherUrl}\" -b {trackerId} --launchtime={launchTime} --rloc en_us --gloc en_us"
                     };
-                    Process.Start(psi);
+                    await Task.Run(() => { using Process p = Process.Start(psi); });
                 }
                 else
                 {
                     string uri = $"roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{launchTime}+placelauncherurl:{HttpUtility.UrlEncode(placeLauncherUrl)}+browsertrackerid:{trackerId}+robloxLocale:en_us+gameLocale:en_us+channel:+LaunchExp:InApp";
                     var psi = new ProcessStartInfo(uri) { UseShellExecute = true };
-                    using Process p = Process.Start(psi);
-                    if (p != null)
-                        await Task.Run(() => { try { p.WaitForExit(15000); } catch { } }, token);
+                    await Task.Run(() =>
+                    {
+                        using Process p = Process.Start(psi);
+                        if (p != null)
+                        {
+                            try { p.WaitForExit(15000); } catch { }
+                        }
+                    }, token);
                 }
 
                 account.LastUsed = DateTime.Now;

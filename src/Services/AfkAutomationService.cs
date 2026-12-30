@@ -23,6 +23,9 @@ namespace RobloxAccountManager.Services
         public DateTime LastSeenAliveUtc { get; set; }
         public int LastKnownPid { get; set; }
         public bool EverSeenProcess { get; set; }
+        public int DisconnectedStrikes { get; set; }
+        public bool EverSeenInGame { get; set; }
+        public DateTime LastPresenceCheckUtc { get; set; } = DateTime.MinValue;
         public List<DateTime> RecentRelaunchesUtc { get; set; } = new List<DateTime>();
         public DateTime CooldownUntilUtc { get; set; } = DateTime.MinValue;
     }
@@ -115,6 +118,7 @@ namespace RobloxAccountManager.Services
 
         private static readonly Dictionary<long, TrackedLaunchSession> Sessions = new Dictionary<long, TrackedLaunchSession>();
         private static readonly Dictionary<int, string> PidCmdCache = new Dictionary<int, string>();
+        private static readonly Dictionary<int, DateTime> WindowlessPidsUtc = new Dictionary<int, DateTime>();
         private static readonly HashSet<IntPtr> RenamedHwnds = new HashSet<IntPtr>();
 
         private static AppSettings _settings;
@@ -126,6 +130,7 @@ namespace RobloxAccountManager.Services
         private static DateTime _lastTitleRefreshUtc = DateTime.MinValue;
         private static DateTime _lastRelaunchSweepUtc = DateTime.MinValue;
         private static DateTime _lastAutoAntiAfkUtc = DateTime.MinValue;
+        private static DateTime _lastZombieSweepUtc = DateTime.MinValue;
 
         public static volatile bool IsBatchLaunching;
         public static Action<string> OnStatusNote;
@@ -216,6 +221,9 @@ namespace RobloxAccountManager.Services
                         existing.EverSeenProcess = false;
                     }
                     existing.CooldownUntilUtc = DateTime.MinValue;
+                    existing.DisconnectedStrikes = 0;
+                    existing.EverSeenInGame = false;
+                    existing.LastPresenceCheckUtc = DateTime.MinValue;
                 }
                 else
                 {
@@ -230,7 +238,10 @@ namespace RobloxAccountManager.Services
                         LaunchedAtUtc = now,
                         LastSeenAliveUtc = now,
                         LastKnownPid = pid > 0 ? pid : 0,
-                        EverSeenProcess = pid > 0
+                        EverSeenProcess = pid > 0,
+                        DisconnectedStrikes = 0,
+                        EverSeenInGame = false,
+                        LastPresenceCheckUtc = DateTime.MinValue
                     };
                 }
             }
@@ -260,6 +271,83 @@ namespace RobloxAccountManager.Services
             DateTime cutoff = nowUtc.AddMinutes(-Math.Max(0.5, windowMinutes));
             recentUtc.RemoveAll(dt => dt < cutoff);
             return recentUtc.Count >= limit;
+        }
+
+        public static bool ShouldTriggerDisconnectRelaunch(int presenceType, ref int strikes, int threshold = 3)
+        {
+            if (presenceType == 2)
+            {
+                strikes = 0;
+                return false;
+            }
+            if (presenceType == 0 || presenceType == 1)
+            {
+                strikes++;
+                return strikes >= Math.Max(1, threshold);
+            }
+            return false;
+        }
+
+        public static IntPtr FindWindowForAccount(Account account)
+        {
+            if (account == null) return IntPtr.Zero;
+
+            var windows = MultiInstanceService.GetActiveRobloxWindows();
+            try
+            {
+                if (windows.Count == 0) return IntPtr.Zero;
+
+                var alivePids = new HashSet<int>();
+                foreach (var proc in windows)
+                {
+                    try { alivePids.Add(proc.Id); }
+                    catch { }
+                }
+
+                Dictionary<int, string> cmdMap = GetProcessCommandLinesCached(alivePids);
+                int trackedPid = 0;
+                lock (SessionLock)
+                {
+                    if (Sessions.TryGetValue(account.UserId, out TrackedLaunchSession ses))
+                        trackedPid = ses.LastKnownPid;
+                }
+
+                foreach (var proc in windows)
+                {
+                    try
+                    {
+                        IntPtr hWnd = proc.MainWindowHandle;
+                        if (hWnd == IntPtr.Zero || !IsWindow(hWnd)) continue;
+
+                        if (!string.IsNullOrEmpty(account.BrowserTrackerId) &&
+                            cmdMap.TryGetValue(proc.Id, out string cmd) &&
+                            RobloxLauncherService.MatchesBrowserTrackerId(cmd, account.BrowserTrackerId))
+                        {
+                            return hWnd;
+                        }
+                    }
+                    catch { }
+                }
+
+                if (trackedPid > 0)
+                {
+                    foreach (var proc in windows)
+                    {
+                        try
+                        {
+                            if (proc.Id == trackedPid && proc.MainWindowHandle != IntPtr.Zero && IsWindow(proc.MainWindowHandle))
+                                return proc.MainWindowHandle;
+                        }
+                        catch { }
+                    }
+                }
+            }
+            finally
+            {
+                foreach (var p in windows) p.Dispose();
+            }
+
+            return IntPtr.Zero;
         }
 
         public static string FormatAccountWindowTitle(Account acc, bool hideUsernames)
@@ -573,6 +661,12 @@ namespace RobloxAccountManager.Services
                         }
                     }
                 }
+
+                if (!IsBatchLaunching && (now - _lastZombieSweepUtc).TotalSeconds >= 30)
+                {
+                    _lastZombieSweepUtc = now;
+                    SweepWindowlessZombies(now);
+                }
             }
             catch { }
             finally
@@ -610,12 +704,14 @@ namespace RobloxAccountManager.Services
             PruneCaches(alivePids);
 
             var toRelaunch = new List<(TrackedLaunchSession session, Account account)>();
+            var alivePresenceCandidates = new List<(TrackedLaunchSession session, Account account, int pid)>();
 
             lock (SessionLock)
             {
                 foreach (var ses in Sessions.Values)
                 {
                     bool alive = false;
+                    int matchedPid = 0;
                     foreach (int pid in alivePids)
                     {
                         cmdMap.TryGetValue(pid, out string cmd);
@@ -626,17 +722,30 @@ namespace RobloxAccountManager.Services
                             ses.EverSeenProcess = true;
                             ses.LastSeenAliveUtc = now;
                             alive = true;
+                            matchedPid = pid;
                             break;
                         }
                         if (ses.LastKnownPid > 0 && ses.LastKnownPid == pid)
                         {
                             ses.LastSeenAliveUtc = now;
                             alive = true;
+                            matchedPid = pid;
                             break;
                         }
                     }
 
-                    if (alive) continue;
+                    if (alive)
+                    {
+                        if ((now - ses.LaunchedAtUtc).TotalSeconds >= 150 &&
+                            ses.CooldownUntilUtc <= now &&
+                            (now - ses.LastPresenceCheckUtc).TotalSeconds >= 22)
+                        {
+                            Account aliveAcc = accounts.FirstOrDefault(a => a.UserId == ses.UserId);
+                            if (aliveAcc != null && !string.IsNullOrWhiteSpace(aliveAcc.SecurityToken))
+                                alivePresenceCandidates.Add((ses, aliveAcc, matchedPid));
+                        }
+                        continue;
+                    }
 
                     // 55-second startup grace period
                     if ((now - ses.LaunchedAtUtc).TotalSeconds < 55)
@@ -661,6 +770,71 @@ namespace RobloxAccountManager.Services
                 }
             }
 
+            // Detect tabs stuck on Roblox's "Disconnected (Error Code: 256 / 277 / 267)" overlay via self-presence
+            foreach (var cand in alivePresenceCandidates)
+            {
+                if (!s.EnableAutoRelaunch || IsBatchLaunching || IsRobloxUpdaterRunning())
+                    break;
+
+                var (prOk, prType, _) = await RobloxApiService.QuerySelfPresenceAsync(cand.account.SecurityToken, cand.session.UserId);
+                if (!prOk) continue;
+
+                bool triggerRelaunch = false;
+                bool trippedBreaker = false;
+                int strikes = 0;
+
+                lock (SessionLock)
+                {
+                    DateTime checkNow = DateTime.UtcNow;
+                    cand.session.LastPresenceCheckUtc = checkNow;
+                    if (prType == 2)
+                        cand.session.EverSeenInGame = true;
+
+                    strikes = cand.session.DisconnectedStrikes;
+                    bool shouldRelaunch = ShouldTriggerDisconnectRelaunch(prType, ref strikes, 3);
+                    cand.session.DisconnectedStrikes = strikes;
+
+                    if (shouldRelaunch)
+                    {
+                        if (ShouldTripCrashBreaker(cand.session.RecentRelaunchesUtc, checkNow, s.CrashBreakerMaxRetries, 5.0))
+                        {
+                            cand.session.CooldownUntilUtc = checkNow.AddMinutes(10);
+                            cand.session.DisconnectedStrikes = 0;
+                            trippedBreaker = true;
+                        }
+                        else
+                        {
+                            cand.session.DisconnectedStrikes = 0;
+                            cand.session.RecentRelaunchesUtc.Add(checkNow);
+                            triggerRelaunch = true;
+                        }
+                    }
+                }
+
+                if (trippedBreaker)
+                {
+                    OnStatusNote?.Invoke($"Crash breaker paused auto-relaunch for {cand.session.Username} (10m cooldown).");
+                    continue;
+                }
+
+                if (triggerRelaunch)
+                {
+                    OnStatusNote?.Invoke($"Detected disconnected tab for {cand.account.Username}; closing and relaunching.");
+                    await RobloxLauncherService.CloseExistingAccountTabAsync(cand.session.BrowserTrackerId);
+                    if (cand.pid > 0)
+                    {
+                        try
+                        {
+                            using Process p = Process.GetProcessById(cand.pid);
+                            if (string.Equals(p.ProcessName, "RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase) && !p.HasExited)
+                                p.Kill();
+                        }
+                        catch { }
+                    }
+                    toRelaunch.Add((cand.session, cand.account));
+                }
+            }
+
             for (int i = 0; i < toRelaunch.Count; i++)
             {
                 if (!s.EnableAutoRelaunch || IsBatchLaunching || IsRobloxUpdaterRunning())
@@ -679,6 +853,62 @@ namespace RobloxAccountManager.Services
                     int waitSec = Math.Max(3, s.LaunchDelaySeconds);
                     await Task.Delay(waitSec * 1000);
                 }
+            }
+        }
+
+        private static void SweepWindowlessZombies(DateTime nowUtc)
+        {
+            if (IsRobloxUpdaterRunning())
+                return;
+
+            var trackedPids = new HashSet<int>();
+            lock (SessionLock)
+            {
+                foreach (var ses in Sessions.Values)
+                {
+                    if (ses.LastKnownPid > 0)
+                        trackedPids.Add(ses.LastKnownPid);
+                }
+            }
+
+            var seenWindowless = new HashSet<int>();
+            foreach (Process proc in Process.GetProcessesByName("RobloxPlayerBeta"))
+            {
+                try
+                {
+                    int pid = proc.Id;
+                    if (trackedPids.Contains(pid))
+                        continue;
+                    if (proc.MainWindowHandle != IntPtr.Zero)
+                        continue;
+
+                    seenWindowless.Add(pid);
+                    DateTime firstSeen;
+                    lock (CmdCacheLock)
+                    {
+                        if (!WindowlessPidsUtc.TryGetValue(pid, out firstSeen))
+                        {
+                            WindowlessPidsUtc[pid] = nowUtc;
+                            continue;
+                        }
+                    }
+
+                    if ((nowUtc - firstSeen).TotalSeconds >= 150)
+                    {
+                        try { proc.Kill(); } catch { }
+                        lock (CmdCacheLock)
+                            WindowlessPidsUtc.Remove(pid);
+                    }
+                }
+                catch { }
+                finally { proc.Dispose(); }
+            }
+
+            lock (CmdCacheLock)
+            {
+                var stale = WindowlessPidsUtc.Keys.Where(id => !seenWindowless.Contains(id)).ToList();
+                foreach (int id in stale)
+                    WindowlessPidsUtc.Remove(id);
             }
         }
 

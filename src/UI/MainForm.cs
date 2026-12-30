@@ -67,7 +67,7 @@ namespace RobloxAccountManager.UI
 
         private ToolStripMenuItem _mAppLogin, _mAppImport, _mCookie, _mWeb;
         private ToolStripMenuItem _mMultiToggle, _mUnlockNow, _mDirect, _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist, _mGrid, _mCascade, _mAfkTiles, _mRestoreBorders, _mTrimRam, _mDeepRam, _mMin, _mCloseAll;
-        private ToolStripMenuItem _mCtxJoin, _mCtxMoveGroup, _mCtxToggleGroup, _mCtxRefresh, _mCtxRobux, _mCtxCopyUser, _mCtxCopyId, _mCtxCopyCookie, _mCtxDelete;
+        private ToolStripMenuItem _mCtxJoin, _mCtxExpandWin, _mCtxMoveGroup, _mCtxToggleGroup, _mCtxRefresh, _mCtxRobux, _mCtxCopyUser, _mCtxCopyId, _mCtxCopyCookie, _mCtxDelete;
 
         private string _availableUpdateUrl = UpdateCheckerService.ReleasesPageUrl;
         private string _availableUpdateVersion = string.Empty;
@@ -570,7 +570,7 @@ namespace RobloxAccountManager.UI
                 TextRenderer.DrawText(g, "MULTI-", _owner._brandFont, new Point(tx + sRoblox.Width, ty), ThemeManager.AccentOrangeWarm, flags);
                 TextRenderer.DrawText(g, "TAB", _owner._brandFont, new Point(tx + sRoblox.Width + sMulti.Width, ty), ThemeManager.AccentSecondary, flags);
 
-                // v1.1.0 x64 pill badge
+                // v1.1.1 x64 pill badge
                 int bx = tx + sRoblox.Width + sMulti.Width + sTab.Width + 8;
                 Rectangle badgeRect = new Rectangle(bx, 19, 64, 18);
                 using (var bp = ThemeManager.CreateRoundedRectPath(badgeRect, 5))
@@ -580,7 +580,7 @@ namespace RobloxAccountManager.UI
                     g.FillPath(bb, bp);
                     g.DrawPath(bpen, bp);
                 }
-                TextRenderer.DrawText(g, "v1.1.0 x64", _owner._badgeFont, badgeRect,
+                TextRenderer.DrawText(g, "v1.1.1 x64", _owner._badgeFont, badgeRect,
                     ThemeManager.CurrentSettings.IsDarkMode ? ThemeManager.AccentSecondary : ThemeManager.AccentBlue,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
 
@@ -789,7 +789,7 @@ namespace RobloxAccountManager.UI
             };
             _mRestoreBorders.Click += (s, e) =>
             {
-                int restored = GameOptimizerService.RestoreWindowBorders();
+                int restored = GameOptimizerService.RestoreWindowBorders(Screen.FromControl(this));
                 MessageBox.Show(
                     restored > 0 ? L.F("multi.restore_borders_done_fmt", restored) : L.T("multi.restore_borders_none"),
                     L.T("main.btn_multitab"), MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -840,6 +840,7 @@ namespace RobloxAccountManager.UI
         {
             var menu = new ContextMenuStrip();
             _mCtxJoin = new ToolStripMenuItem();
+            _mCtxExpandWin = new ToolStripMenuItem();
             _mCtxMoveGroup = new ToolStripMenuItem();
             _mCtxToggleGroup = new ToolStripMenuItem();
             _mCtxRefresh = new ToolStripMenuItem();
@@ -850,6 +851,16 @@ namespace RobloxAccountManager.UI
             _mCtxDelete = new ToolStripMenuItem();
 
             _mCtxJoin.Click += async (s, e) => await HandleJoinClickAsync();
+            _mCtxExpandWin.Click += (s, e) =>
+            {
+                var sel = GetSelectedAccounts();
+                if (sel.Count == 0) return;
+                if (!GameOptimizerService.ExpandAccountWindow(sel[0], Screen.FromControl(this)))
+                {
+                    if (GameOptimizerService.RestoreWindowBorders(Screen.FromControl(this)) == 0)
+                        MessageBox.Show(L.T("ctx.expand_not_found"), L.T("main.btn_multitab"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            };
             _mCtxMoveGroup.Click += (s, e) => MoveSelectedToGroup();
             _mCtxToggleGroup.Click += (s, e) =>
             {
@@ -879,7 +890,7 @@ namespace RobloxAccountManager.UI
 
             menu.Items.AddRange(new ToolStripItem[]
             {
-                _mCtxJoin, new ToolStripSeparator(),
+                _mCtxJoin, _mCtxExpandWin, new ToolStripSeparator(),
                 _mCtxMoveGroup, _mCtxToggleGroup, _mCtxRefresh, _mCtxRobux,
                 new ToolStripSeparator(),
                 _mCtxCopyUser, _mCtxCopyId, _mCtxCopyCookie,
@@ -962,6 +973,7 @@ namespace RobloxAccountManager.UI
             }
 
             _mCtxJoin.Text = L.T("ctx.join");
+            _mCtxExpandWin.Text = L.T("ctx.expand_win");
             _mCtxMoveGroup.Text = L.T("ctx.move_group");
             _mCtxToggleGroup.Text = L.T("ctx.toggle_group");
             _mCtxRefresh.Text = L.T("ctx.refresh_status");
@@ -1546,9 +1558,9 @@ namespace RobloxAccountManager.UI
 
                     if (i < targets.Count - 1 && !ct.IsCancellationRequested)
                     {
-                        int delaySec = Math.Max(1, _settings.LaunchDelaySeconds);
+                        int delaySec = Math.Max(2, _settings.LaunchDelaySeconds);
                         await MultiInstanceService.WaitForNewInstanceAndUnlockAsync(before, Math.Max(delaySec + 8, 12), ct);
-                        int remainMs = Math.Max(delaySec * 1000 - (int)sw.ElapsedMilliseconds, 800);
+                        int remainMs = Math.Max(delaySec * 1000 - (int)sw.ElapsedMilliseconds, 2500);
                         await Task.Delay(remainMs, ct);
                     }
                 }
@@ -1558,7 +1570,8 @@ namespace RobloxAccountManager.UI
                 if (_settings.CompactAfkWindow && lastBefore != null && !ct.IsCancellationRequested)
                 {
                     await MultiInstanceService.WaitForNewInstanceAndUnlockAsync(lastBefore, 20, ct);
-                    await Task.Delay(1500, ct);
+                    _btnJoin.Text = L.T("main.btn_waiting_compact");
+                    await Task.Delay(10000, ct);
                     GameOptimizerService.ArrangeAfkCompactTiles(
                         Screen.FromControl(this),
                         _settings.AfkTileWidth,

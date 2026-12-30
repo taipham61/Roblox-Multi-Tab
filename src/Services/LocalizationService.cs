@@ -38,7 +38,7 @@ namespace RobloxAccountManager.Services
 
             // MainForm header & status
             ["main.title"] = "Roblox Multi Tab",
-            ["main.title_fmt"] = "Roblox Multi Tab v1.1.0  |  Multi-Tab: {0}  |  Tabs: {1}",
+            ["main.title_fmt"] = "Roblox Multi Tab v1.1.1  |  Multi-Tab: {0}  |  Tabs: {1}",
             ["main.tip_discord"] = "Join our official Discord server",
             ["main.founder_label"] = "Founder:",
             ["main.pill_multi_fmt"] = "Multi-Tab: {0}",
@@ -70,6 +70,7 @@ namespace RobloxAccountManager.Services
             ["main.tip_save_place"] = "Save Place ID & Job ID to selected accounts",
             ["main.btn_join"] = "▶  Join Server",
             ["main.btn_cancel_join_fmt"] = "Cancel ({0}/{1}): {2}",
+            ["main.btn_waiting_compact"] = "Finishing load...",
             ["main.btn_server_list"] = "Server List",
             ["main.lbl_follow"] = "Follow Player",
             ["main.follow_placeholder"] = "Username or User ID...",
@@ -117,6 +118,8 @@ namespace RobloxAccountManager.Services
 
             // Account context menu
             ["ctx.join"] = "Join game with selected account(s)",
+            ["ctx.expand_win"] = "Expand / restore this tab window",
+            ["ctx.expand_not_found"] = "No open Roblox window found for this account.",
             ["ctx.move_group"] = "Move to group...",
             ["ctx.toggle_group"] = "Toggle group headers",
             ["ctx.refresh_status"] = "Refresh status (Online / In Game)",
@@ -232,6 +235,8 @@ namespace RobloxAccountManager.Services
             ["api.no_csrf_fmt"] = "Failed to get CSRF token (HTTP {0}). Cookie may be expired.",
             ["api.no_ticket_fmt"] = "Failed to get Auth Ticket (HTTP {0}).",
             ["api.auth_conn_err_fmt"] = "Failed to connect to auth.roblox.com: {0}",
+            ["api.ticket_ratelimit"] = "Rate limited by Roblox (HTTP 429). Please wait 1–2 minutes and launch with a longer delay between accounts.",
+            ["api.ticket_challenge"] = "Roblox requires a manual human verification check (HTTP 403). Please open this account in Roblox App or browser, complete the check manually, and launch with a longer delay between accounts.",
             ["api.empty_username"] = "Please enter a username.",
             ["api.player_not_found"] = "Player not found.",
             ["api.invalid_place_id"] = "Invalid Place ID.",
@@ -255,9 +260,9 @@ namespace RobloxAccountManager.Services
             ["multi.menu_deep_ram"] = "Deep Clean System RAM (Admin)",
             ["multi.menu_afk_tiles"] = "Arrange Ultra-Compact AFK Tiles (320×200)",
             ["multi.menu_afk_tiles_fmt"] = "Arrange Ultra-Compact AFK Tiles ({0}×{1})",
-            ["multi.menu_restore_borders"] = "Restore Roblox Window Borders",
-            ["multi.restore_borders_done_fmt"] = "Restored borders on {0} Roblox window(s).",
-            ["multi.restore_borders_none"] = "No borderless Roblox windows found to restore.",
+            ["multi.menu_restore_borders"] = "Restore Borders & Normal Size (880×640)",
+            ["multi.restore_borders_done_fmt"] = "Restored borders and normal size on {0} Roblox window(s).",
+            ["multi.restore_borders_none"] = "No borderless or tiny Roblox windows found to restore.",
             // SettingsForm - Roblox Version selector
             ["settings.grp_version"] = "Roblox Version / Client",
             ["settings.ver_auto_global"] = "Auto — Global Roblox (Recommended)",
@@ -278,8 +283,6 @@ namespace RobloxAccountManager.Services
             ["opt.preset_ultra"] = "Ultra AFK",
             ["opt.sum_default"] = "Stock Roblox settings with all optimizations turned off.",
             ["opt.sum_balanced"] = "Shadows & Post-FX off, Quality 2, 60 FPS cap, auto RAM trim every 90s.",
-            ["opt.sum_low"] = "Low textures, no grass/shadows/Post-FX, Quality 1, 30 FPS cap, Below Normal CPU.",
-            ["opt.sum_ultra"] = "Maximum AFK savings: 15 FPS cap, muted audio, compact windows, RAM trim every 45s.",
             ["opt.sum_custom"] = "Custom configuration modified from preset.",
 
             ["opt.grp_graphics"] = "Graphics & FPS Settings",
@@ -300,7 +303,7 @@ namespace RobloxAccountManager.Services
             ["opt.grp_ram"] = "RAM & CPU AFK Optimizer (Live)",
             ["opt.ram_badge_fmt"] = "Tabs: {0}  •  RAM: {1:0.0} MB",
             ["opt.chk_autotrim"] = "Auto-trim RAM (EmptyWorkingSet)",
-            ["opt.chk_hard_ram_cap"] = "Hard RAM cap / tab (MB):",
+            ["opt.chk_hard_ram_cap"] = "Soft RAM limit / tab (MB):",
             ["opt.chk_very_low_mem"] = "VeryLow RAM Prio",
             ["opt.lbl_interval"] = "Interval (sec):",
             ["opt.lbl_priority"] = "CPU Priority (AFK):",
@@ -311,7 +314,8 @@ namespace RobloxAccountManager.Services
             ["opt.chk_borderless"] = "Borderless (ultra-small)",
             ["opt.btn_trim_now"] = "Trim RAM",
             ["opt.btn_deep_ram"] = "Deep RAM",
-            ["opt.btn_afk_grid"] = "Compact Grid",
+            ["opt.btn_afk_grid"] = "AFK Grid",
+            ["opt.btn_restore_win"] = "Restore Win",
             ["opt.btn_clean_cache"] = "Clean Cache",
             ["opt.btn_restore"] = "Restore Defaults",
             ["opt.btn_apply"] = "Apply & Save",
@@ -336,7 +340,7 @@ namespace RobloxAccountManager.Services
             ["multi.menu_clear_watch_fmt"] = "Clear Relaunch Watchlist [{0}]",
             ["multi.watch_cleared"] = "Cleared auto-relaunch watchlist.",
             ["settings.chk_rename_win"] = "Label Roblox window titles with account name",
-            ["settings.grp_updates"] = "Updates (v1.1.0 — GitHub Releases)",
+            ["settings.grp_updates"] = "Updates (v1.1.1 — GitHub Releases)",
             ["settings.chk_check_updates"] = "Check for updates on startup",
             ["settings.btn_check_updates"] = "Check Now",
             ["settings.btn_checking_updates"] = "Checking...",
@@ -344,7 +348,7 @@ namespace RobloxAccountManager.Services
             ["settings.upd_uptodate_fmt"] = "You are on the latest version (v{0}).",
             ["settings.upd_error_fmt"] = "Could not check for updates:\n{0}",
             ["settings.upd_title"] = "Update Check",
-            ["opt.chk_max_alts"] = "Max Alts: EcoQoS + Idle CPU for background tabs (active tab stays Normal)",
+            ["opt.chk_max_alts"] = "Max Alts: EcoQoS + BelowNormal CPU for background tabs (active tab Normal)",
             ["opt.grp_afk_auto"] = "AFK Automation (Anti-AFK & Auto-Relaunch)",
             ["opt.afk_status_fmt"] = "Watched: {0}  •  Pulses: {1}",
             ["opt.chk_anti_afk"] = "Anti-AFK (min):",
@@ -357,8 +361,8 @@ namespace RobloxAccountManager.Services
             ["opt.chk_auto_relaunch"] = "Auto-relaunch on crash (check sec):",
             ["opt.btn_clear_watch_fmt"] = "Clear Watchlist ({0})",
             ["opt.chk_rename_win"] = "Label Roblox window titles with account name ([Name] - Roblox)",
-            ["opt.sum_low"] = "Low textures, no grass/shadows/Post-FX, Quality 1, 30 FPS, 400 MB cap, EcoQoS.",
-            ["opt.sum_ultra"] = "Maximum AFK: 15 FPS, muted, 250 MB RAM cap, EcoQoS & Auto Anti-AFK."
+            ["opt.sum_low"] = "Low textures, no grass/shadows/Post-FX, Quality 1, 30 FPS, soft trim, EcoQoS.",
+            ["opt.sum_ultra"] = "Maximum AFK: 20 FPS, muted, compact tiles, EcoQoS (safe for teleports) & Anti-AFK."
         };
 
         private static readonly Dictionary<string, string> Vi = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -392,7 +396,7 @@ namespace RobloxAccountManager.Services
 
             // MainForm header & status
             ["main.title"] = "Roblox Multi Tab",
-            ["main.title_fmt"] = "Roblox Multi Tab v1.1.0  |  Đa tab: {0}  |  Đang mở: {1} tab",
+            ["main.title_fmt"] = "Roblox Multi Tab v1.1.1  |  Đa tab: {0}  |  Đang mở: {1} tab",
             ["main.tip_discord"] = "Tham gia server Discord chính thức",
             ["main.founder_label"] = "Người sáng lập:",
             ["main.pill_multi_fmt"] = "Đa tab: {0}",
@@ -424,6 +428,7 @@ namespace RobloxAccountManager.Services
             ["main.tip_save_place"] = "Lưu Place ID & Job ID riêng cho tài khoản đang chọn",
             ["main.btn_join"] = "▶  Vào Game",
             ["main.btn_cancel_join_fmt"] = "Hủy ({0}/{1}): {2}",
+            ["main.btn_waiting_compact"] = "Chờ tải game...",
             ["main.btn_server_list"] = "Danh sách SV",
             ["main.lbl_follow"] = "Theo dõi",
             ["main.follow_placeholder"] = "Tên người chơi hoặc User ID...",
@@ -471,6 +476,8 @@ namespace RobloxAccountManager.Services
 
             // Account context menu
             ["ctx.join"] = "Vào game bằng tài khoản đã chọn",
+            ["ctx.expand_win"] = "Phóng to / khôi phục cửa sổ tab này",
+            ["ctx.expand_not_found"] = "Không tìm thấy cửa sổ Roblox nào đang mở cho tài khoản này.",
             ["ctx.move_group"] = "Đổi nhóm tài khoản...",
             ["ctx.toggle_group"] = "Bật/Tắt hiển thị theo nhóm",
             ["ctx.refresh_status"] = "Cập nhật trạng thái (Online/Đang chơi)",
@@ -586,6 +593,8 @@ namespace RobloxAccountManager.Services
             ["api.no_csrf_fmt"] = "Không lấy được CSRF token (HTTP {0}). Có thể Cookie đã hết hạn.",
             ["api.no_ticket_fmt"] = "Không lấy được Auth Ticket (HTTP {0}).",
             ["api.auth_conn_err_fmt"] = "Lỗi kết nối auth.roblox.com: {0}",
+            ["api.ticket_ratelimit"] = "Roblox tạm giới hạn tần suất (HTTP 429). Vui lòng đợi 1–2 phút và tăng độ trễ giữa các tab.",
+            ["api.ticket_challenge"] = "Roblox yêu cầu xác minh người thật thủ công (HTTP 403). Vui lòng mở tài khoản này trong Roblox App hoặc trình duyệt để tự hoàn tất xác minh, sau đó tăng độ trễ giữa các tab.",
             ["api.empty_username"] = "Chưa nhập tên người chơi.",
             ["api.player_not_found"] = "Không tìm thấy người chơi này.",
             ["api.invalid_place_id"] = "Place ID không hợp lệ.",
@@ -609,9 +618,9 @@ namespace RobloxAccountManager.Services
             ["multi.menu_deep_ram"] = "Dọn sâu RAM hệ thống (Admin)",
             ["multi.menu_afk_tiles"] = "Xếp cửa sổ AFK siêu gọn (320×200)",
             ["multi.menu_afk_tiles_fmt"] = "Xếp cửa sổ AFK siêu gọn ({0}×{1})",
-            ["multi.menu_restore_borders"] = "Khôi phục viền cửa sổ Roblox",
-            ["multi.restore_borders_done_fmt"] = "Đã khôi phục viền cho {0} cửa sổ Roblox.",
-            ["multi.restore_borders_none"] = "Không có cửa sổ Roblox ẩn viền nào cần khôi phục.",
+            ["multi.menu_restore_borders"] = "Khôi phục viền & kích thước gốc (880×640)",
+            ["multi.restore_borders_done_fmt"] = "Đã khôi phục viền & kích thước bình thường cho {0} cửa sổ Roblox.",
+            ["multi.restore_borders_none"] = "Không có cửa sổ Roblox ẩn viền hoặc thu nhỏ nào cần khôi phục.",
             // SettingsForm - Roblox Version selector
             ["settings.grp_version"] = "Phiên bản Roblox / Client",
             ["settings.ver_auto_global"] = "Tự động — Roblox Quốc tế (Khuyên dùng)",
@@ -632,8 +641,6 @@ namespace RobloxAccountManager.Services
             ["opt.preset_ultra"] = "Siêu AFK",
             ["opt.sum_default"] = "Giữ nguyên cài đặt gốc của Roblox, tắt toàn bộ tùy chỉnh tối ưu.",
             ["opt.sum_balanced"] = "Tắt bóng & hiệu ứng Post-FX, đồ họa 2, giới hạn 60 FPS, tự dọn RAM mỗi 90 giây.",
-            ["opt.sum_low"] = "Texture thấp, tắt cỏ/bóng/Post-FX, đồ họa 1, 30 FPS, ưu tiên CPU thấp.",
-            ["opt.sum_ultra"] = "Tiết kiệm tối đa khi treo máy: 15 FPS, tắt tiếng, cửa sổ gọn, dọn RAM mỗi 45 giây.",
             ["opt.sum_custom"] = "Cấu hình tùy chỉnh (đã thay đổi so với cấu hình nhanh).",
 
             ["opt.grp_graphics"] = "Đồ họa & FPS",
@@ -654,7 +661,7 @@ namespace RobloxAccountManager.Services
             ["opt.grp_ram"] = "Tối ưu RAM & CPU trực tiếp (AFK)",
             ["opt.ram_badge_fmt"] = "Tab: {0}  •  RAM: {1:0.0} MB",
             ["opt.chk_autotrim"] = "Tự động dọn RAM (EmptyWorkingSet)",
-            ["opt.chk_hard_ram_cap"] = "Ép trần RAM / tab (MB):",
+            ["opt.chk_hard_ram_cap"] = "Giới hạn RAM mềm / tab (MB):",
             ["opt.chk_very_low_mem"] = "Ưu tiên RAM thấp",
             ["opt.lbl_interval"] = "Chu kỳ (giây):",
             ["opt.lbl_priority"] = "Ưu tiên CPU (AFK):",
@@ -664,8 +671,9 @@ namespace RobloxAccountManager.Services
             ["opt.chk_compact"] = "Xếp AFK siêu gọn:",
             ["opt.chk_borderless"] = "Ẩn viền (siêu nhỏ)",
             ["opt.btn_trim_now"] = "Dọn RAM",
-            ["opt.btn_deep_ram"] = "Dọn sâu RAM",
-            ["opt.btn_afk_grid"] = "Xếp siêu gọn",
+            ["opt.btn_deep_ram"] = "Dọn sâu",
+            ["opt.btn_afk_grid"] = "Xếp gọn",
+            ["opt.btn_restore_win"] = "Mở rộng",
             ["opt.btn_clean_cache"] = "Dọn Cache",
             ["opt.btn_restore"] = "Khôi phục gốc",
             ["opt.btn_apply"] = "Áp dụng & Lưu",
@@ -690,7 +698,7 @@ namespace RobloxAccountManager.Services
             ["multi.menu_clear_watch_fmt"] = "Xóa danh sách theo dõi [{0}]",
             ["multi.watch_cleared"] = "Đã xóa danh sách theo dõi tự mở lại.",
             ["settings.chk_rename_win"] = "Đổi tiêu đề cửa sổ Roblox theo tên tài khoản",
-            ["settings.grp_updates"] = "Cập nhật (v1.1.0 — GitHub Releases)",
+            ["settings.grp_updates"] = "Cập nhật (v1.1.1 — GitHub Releases)",
             ["settings.chk_check_updates"] = "Tự kiểm tra bản mới khi mở app",
             ["settings.btn_check_updates"] = "Kiểm tra ngay",
             ["settings.btn_checking_updates"] = "Đang kiểm tra...",
@@ -698,7 +706,7 @@ namespace RobloxAccountManager.Services
             ["settings.upd_uptodate_fmt"] = "Bạn đang dùng phiên bản mới nhất (v{0}).",
             ["settings.upd_error_fmt"] = "Không thể kiểm tra bản cập nhật:\n{0}",
             ["settings.upd_title"] = "Kiểm tra cập nhật",
-            ["opt.chk_max_alts"] = "Max Alts: EcoQoS + CPU thấp cho tab nền (tab đang chơi giữ Normal)",
+            ["opt.chk_max_alts"] = "Max Alts: EcoQoS + CPU BelowNormal cho tab nền (tab đang chơi Normal)",
             ["opt.grp_afk_auto"] = "Tự động hóa AFK (Anti-AFK & Tự mở lại)",
             ["opt.afk_status_fmt"] = "Theo dõi: {0}  •  Nhịp: {1}",
             ["opt.chk_anti_afk"] = "Anti-AFK (phút):",
@@ -711,8 +719,8 @@ namespace RobloxAccountManager.Services
             ["opt.chk_auto_relaunch"] = "Tự mở lại khi văng (kiểm tra giây):",
             ["opt.btn_clear_watch_fmt"] = "Xóa theo dõi ({0})",
             ["opt.chk_rename_win"] = "Đổi tiêu đề cửa sổ Roblox theo tên tài khoản ([Tên] - Roblox)",
-            ["opt.sum_low"] = "Texture thấp, tắt cỏ/bóng/Post-FX, đồ họa 1, 30 FPS, trần 400 MB, EcoQoS.",
-            ["opt.sum_ultra"] = "Tối đa treo máy: 15 FPS, tắt tiếng, trần 250 MB RAM, EcoQoS & Anti-AFK."
+            ["opt.sum_low"] = "Texture thấp, tắt cỏ/bóng/Post-FX, đồ họa 1, 30 FPS, dọn mềm, EcoQoS.",
+            ["opt.sum_ultra"] = "Tối đa treo máy: 20 FPS, tắt tiếng, gọn tab, EcoQoS (an toàn chuyển map) & Anti-AFK."
         };
 
         public static void SetLanguage(string code)

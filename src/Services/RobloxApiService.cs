@@ -1,11 +1,13 @@
 using RobloxAccountManager.Models;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -15,9 +17,13 @@ namespace RobloxAccountManager.Services
     {
         private static readonly HttpClient Http = CreateHttpClient();
         private static readonly Random Rng = new Random();
+        private static readonly ConcurrentDictionary<string, string> CsrfCache = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        private static readonly SemaphoreSlim TicketGate = new SemaphoreSlim(1, 1);
+        private static DateTime _nextTicketUtc = DateTime.MinValue;
 
         private static HttpClient CreateHttpClient()
         {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var handler = new HttpClientHandler
             {
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
@@ -103,51 +109,200 @@ namespace RobloxAccountManager.Services
             }
         }
 
-        public static async Task<(bool ok, string ticket, string error)> GetCsrfAndAuthTicketAsync(string cookie)
+        public static async Task<(bool ok, string ticket, string error)> GetCsrfAndAuthTicketAsync(string cookie, long placeId = 0)
         {
             string token = ExtractRobloSecurityToken(cookie);
             if (string.IsNullOrEmpty(token))
                 return (false, string.Empty, L.T("api.empty_cookie"));
 
-            const string referer = "https://www.roblox.com/games/4924922222/Brookhaven-RP";
+            string referer = placeId > 0
+                ? $"https://www.roblox.com/games/{placeId}/"
+                : "https://www.roblox.com/";
+
+            await TicketGate.WaitAsync();
             try
             {
-                string csrf = string.Empty;
-                using (var req1 = new HttpRequestMessage(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket/"))
+                DateTime now = DateTime.UtcNow;
+                if (_nextTicketUtc > now)
+                    await Task.Delay(_nextTicketUtc - now);
+
+                bool retried429 = false;
+                while (true)
                 {
-                    req1.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + token);
-                    req1.Headers.TryAddWithoutValidation("Referer", referer);
-                    req1.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-                    using var resp1 = await Http.SendAsync(req1);
+                    CsrfCache.TryGetValue(token, out string csrf);
 
-                    if (resp1.Headers.TryGetValues("x-csrf-token", out var vals))
-                        csrf = vals.FirstOrDefault() ?? string.Empty;
+                    using var req = new HttpRequestMessage(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket/");
+                    req.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + token);
+                    req.Headers.TryAddWithoutValidation("Referer", referer);
+                    if (!string.IsNullOrEmpty(csrf))
+                        req.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf);
+                    req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
 
-                    if (string.IsNullOrEmpty(csrf))
-                        return (false, string.Empty, L.F("api.no_csrf_fmt", (int)resp1.StatusCode));
-                }
+                    using var resp = await Http.SendAsync(req);
+                    int code = (int)resp.StatusCode;
 
-                using (var req2 = new HttpRequestMessage(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket/"))
-                {
-                    req2.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + token);
-                    req2.Headers.TryAddWithoutValidation("Referer", referer);
-                    req2.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf);
-                    req2.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-                    using var resp2 = await Http.SendAsync(req2);
-
-                    if (resp2.Headers.TryGetValues("rbx-authentication-ticket", out var ticketVals))
+                    if (resp.Headers.TryGetValues("rbx-authentication-ticket", out var ticketVals))
                     {
                         string ticket = ticketVals.FirstOrDefault() ?? string.Empty;
                         if (!string.IsNullOrEmpty(ticket))
+                        {
+                            _nextTicketUtc = DateTime.UtcNow.AddMilliseconds(5500);
                             return (true, ticket, string.Empty);
+                        }
                     }
 
-                    return (false, string.Empty, L.F("api.no_ticket_fmt", (int)resp2.StatusCode));
+                    if (code == 403)
+                    {
+                        string body = string.Empty;
+                        try { body = await resp.Content.ReadAsStringAsync(); } catch { }
+
+                        bool isChallenge = resp.Headers.TryGetValues("rblx-challenge-type", out _)
+                            || body.IndexOf("Challenge is required", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (isChallenge)
+                        {
+                            _nextTicketUtc = DateTime.UtcNow.AddSeconds(20);
+                            return (false, string.Empty, L.T("api.ticket_challenge"));
+                        }
+
+                        if (resp.Headers.TryGetValues("x-csrf-token", out var vals))
+                        {
+                            string newCsrf = vals.FirstOrDefault() ?? string.Empty;
+                            if (!string.IsNullOrEmpty(newCsrf))
+                            {
+                                CsrfCache[token] = newCsrf;
+                                using var req2 = new HttpRequestMessage(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket/");
+                                req2.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + token);
+                                req2.Headers.TryAddWithoutValidation("Referer", referer);
+                                req2.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", newCsrf);
+                                req2.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+
+                                using var resp2 = await Http.SendAsync(req2);
+                                int code2 = (int)resp2.StatusCode;
+
+                                if (resp2.Headers.TryGetValues("rbx-authentication-ticket", out var ticketVals2))
+                                {
+                                    string ticket2 = ticketVals2.FirstOrDefault() ?? string.Empty;
+                                    if (!string.IsNullOrEmpty(ticket2))
+                                    {
+                                        _nextTicketUtc = DateTime.UtcNow.AddMilliseconds(5500);
+                                        return (true, ticket2, string.Empty);
+                                    }
+                                }
+
+                                if (code2 == 403)
+                                {
+                                    string body2 = string.Empty;
+                                    try { body2 = await resp2.Content.ReadAsStringAsync(); } catch { }
+                                    bool isChallenge2 = resp2.Headers.TryGetValues("rblx-challenge-type", out _)
+                                        || body2.IndexOf("Challenge is required", StringComparison.OrdinalIgnoreCase) >= 0;
+                                    if (isChallenge2)
+                                    {
+                                        _nextTicketUtc = DateTime.UtcNow.AddSeconds(20);
+                                        return (false, string.Empty, L.T("api.ticket_challenge"));
+                                    }
+                                }
+
+                                if (code2 == 429 && !retried429)
+                                {
+                                    retried429 = true;
+                                    await Task.Delay(6000);
+                                    continue;
+                                }
+                                if (code2 == 429)
+                                {
+                                    _nextTicketUtc = DateTime.UtcNow.AddSeconds(30);
+                                    return (false, string.Empty, L.T("api.ticket_ratelimit"));
+                                }
+
+                                _nextTicketUtc = DateTime.UtcNow.AddMilliseconds(5500);
+                                return (false, string.Empty, L.F("api.no_ticket_fmt", code2));
+                            }
+                        }
+
+                        _nextTicketUtc = DateTime.UtcNow.AddMilliseconds(5500);
+                        return (false, string.Empty, L.F("api.no_csrf_fmt", code));
+                    }
+
+                    if (code == 429)
+                    {
+                        if (!retried429)
+                        {
+                            retried429 = true;
+                            await Task.Delay(6000);
+                            continue;
+                        }
+                        _nextTicketUtc = DateTime.UtcNow.AddSeconds(30);
+                        return (false, string.Empty, L.T("api.ticket_ratelimit"));
+                    }
+
+                    _nextTicketUtc = DateTime.UtcNow.AddMilliseconds(5500);
+                    return (false, string.Empty, L.F("api.no_ticket_fmt", code));
                 }
             }
             catch (Exception ex)
             {
+                _nextTicketUtc = DateTime.UtcNow.AddMilliseconds(5500);
                 return (false, string.Empty, L.F("api.auth_conn_err_fmt", ex.Message));
+            }
+            finally
+            {
+                TicketGate.Release();
+            }
+        }
+
+        public static async Task<(bool ok, int presenceType, long placeId)> QuerySelfPresenceAsync(string cookie, long userId)
+        {
+            string token = ExtractRobloSecurityToken(cookie);
+            if (string.IsNullOrEmpty(token) || userId <= 0)
+                return (false, -1, 0);
+
+            try
+            {
+                var serializer = new JavaScriptSerializer();
+                string payload = serializer.Serialize(new { userIds = new[] { userId } });
+
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    CsrfCache.TryGetValue(token, out string csrf);
+                    using var req = new HttpRequestMessage(HttpMethod.Post, "https://presence.roblox.com/v1/presence/users")
+                    {
+                        Content = new StringContent(payload, Encoding.UTF8, "application/json")
+                    };
+                    req.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + token);
+                    if (!string.IsNullOrEmpty(csrf))
+                        req.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf);
+
+                    using var resp = await Http.SendAsync(req);
+                    if ((int)resp.StatusCode == 403 && attempt == 0 && resp.Headers.TryGetValues("x-csrf-token", out var vals))
+                    {
+                        string newCsrf = vals.FirstOrDefault() ?? string.Empty;
+                        if (!string.IsNullOrEmpty(newCsrf))
+                        {
+                            CsrfCache[token] = newCsrf;
+                            continue;
+                        }
+                    }
+
+                    if (!resp.IsSuccessStatusCode)
+                        return (false, -1, 0);
+
+                    var root = serializer.Deserialize<Dictionary<string, object>>(await resp.Content.ReadAsStringAsync());
+                    if (root == null || !root.ContainsKey("userPresences") || !(root["userPresences"] is System.Collections.ArrayList arr) || arr.Count == 0)
+                        return (false, -1, 0);
+
+                    if (!(arr[0] is Dictionary<string, object> d))
+                        return (false, -1, 0);
+
+                    int type = d.ContainsKey("userPresenceType") && d["userPresenceType"] != null ? Convert.ToInt32(d["userPresenceType"]) : -1;
+                    long pid = d.ContainsKey("placeId") && d["placeId"] != null ? Convert.ToInt64(d["placeId"]) : 0;
+                    return (true, type, pid);
+                }
+
+                return (false, -1, 0);
+            }
+            catch
+            {
+                return (false, -1, 0);
             }
         }
 

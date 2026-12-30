@@ -42,6 +42,9 @@ namespace RobloxAccountManager.Services
         private const int GWL_STYLE = -16;
         private const long WS_CAPTION = 0x00C00000L;
         private const long WS_THICKFRAME = 0x00040000L;
+        private const long WS_SYSMENU = 0x00080000L;
+        private const long WS_MINIMIZEBOX = 0x00020000L;
+        private const long WS_MAXIMIZEBOX = 0x00010000L;
         private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
         private const uint SWP_NOSIZE = 0x0001;
         private const uint SWP_NOMOVE = 0x0002;
@@ -161,6 +164,9 @@ namespace RobloxAccountManager.Services
 
         [DllImport("user32.dll")]
         private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
@@ -282,7 +288,7 @@ namespace RobloxAccountManager.Services
                     }
                 }
 
-                if (s.MaxRamPerTabMb >= 150 || s.VeryLowMemoryPriority || s.EnableMaxAlts)
+                if (s.MaxRamPerTabMb >= 250 || s.VeryLowMemoryPriority || s.EnableMaxAlts)
                     ApplyMemoryLimitsTick(s);
                 else
                     ResetMemoryLimitsAll();
@@ -325,14 +331,16 @@ namespace RobloxAccountManager.Services
                     return SetProcessWorkingSetSizeEx(hProc, negOne, negOne, disableFlags);
                 }
 
-                int clampedMb = Math.Max(150, Math.Min(maxMb, 2048));
+                int clampedMb = Math.Max(250, Math.Min(maxMb, 2048));
                 ulong minBytes = (ulong)Math.Min(32, Math.Max(16, clampedMb / 4)) * 1024UL * 1024UL;
                 ulong maxBytes = (ulong)clampedMb * 1024UL * 1024UL;
+                // Use soft working-set trim target (clear HARDWS_MAX_ENABLE) so TeleportService map loads
+                // can burst in physical RAM without hard page-fault stalls (prevents Error Code: 256 timeouts).
                 return SetProcessWorkingSetSizeEx(
                     hProc,
                     new UIntPtr(minBytes),
                     new UIntPtr(maxBytes),
-                    QUOTA_LIMITS_HARDWS_MAX_ENABLE | QUOTA_LIMITS_HARDWS_MIN_DISABLE);
+                    QUOTA_LIMITS_HARDWS_MAX_DISABLE | QUOTA_LIMITS_HARDWS_MIN_DISABLE);
             }
             catch
             {
@@ -374,7 +382,7 @@ namespace RobloxAccountManager.Services
 
             int fgPid = s.EnableMaxAlts ? GetForegroundRobloxPid() : 0;
             bool wantVeryLow = s.VeryLowMemoryPriority || s.EnableMaxAlts;
-            int capMb = s.MaxRamPerTabMb >= 150 ? Math.Max(150, Math.Min(s.MaxRamPerTabMb, 2048)) : 0;
+            int capMb = s.MaxRamPerTabMb >= 250 ? Math.Max(250, Math.Min(s.MaxRamPerTabMb, 2048)) : 0;
             var alive = new HashSet<int>();
             int updated = 0;
 
@@ -685,7 +693,7 @@ namespace RobloxAccountManager.Services
                 try
                 {
                     bool isForeground = fgPid > 0 && proc.Id == fgPid;
-                    ProcessPriorityClass target = isForeground ? ProcessPriorityClass.Normal : ProcessPriorityClass.Idle;
+                    ProcessPriorityClass target = isForeground ? ProcessPriorityClass.Normal : ProcessPriorityClass.BelowNormal;
                     if (proc.PriorityClass != target)
                         proc.PriorityClass = target;
 
@@ -759,12 +767,12 @@ namespace RobloxAccountManager.Services
                 s.MuteAfkAudio = false;
                 s.AutoTrimRam = true;
                 s.RamTrimIntervalSeconds = 60;
-                s.MaxRamPerTabMb = 400;
+                s.MaxRamPerTabMb = 0;
                 s.VeryLowMemoryPriority = true;
                 s.CpuPriorityMode = "BelowNormal";
                 s.CompactAfkWindow = false;
-                s.AfkTileWidth = 360;
-                s.AfkTileHeight = 230;
+                s.AfkTileWidth = 380;
+                s.AfkTileHeight = 250;
                 s.AfkBorderlessCompact = true;
                 s.EnableMaxAlts = true;
                 s.UnlockFps = true;
@@ -781,16 +789,16 @@ namespace RobloxAccountManager.Services
                 s.MuteAfkAudio = true;
                 s.AutoTrimRam = true;
                 s.RamTrimIntervalSeconds = 45;
-                s.MaxRamPerTabMb = 250;
+                s.MaxRamPerTabMb = 0;
                 s.VeryLowMemoryPriority = true;
                 s.CpuPriorityMode = "BelowNormal";
                 s.CompactAfkWindow = true;
-                s.AfkTileWidth = 280;
-                s.AfkTileHeight = 180;
+                s.AfkTileWidth = 340;
+                s.AfkTileHeight = 220;
                 s.AfkBorderlessCompact = true;
                 s.EnableMaxAlts = true;
                 s.UnlockFps = true;
-                s.MaxFps = 15;
+                s.MaxFps = 20;
             }
             else
             {
@@ -845,8 +853,6 @@ namespace RobloxAccountManager.Services
                 flags["DFIntTextureQualityOverride"] = 0;
                 flags["FIntDebugForceMSAASamples"] = 0;
                 flags["FFlagDebugSkyGray"] = true;
-                flags["DFIntCSGLevelOfDetailSwitchingDistance"] = 0;
-                flags["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = 0;
             }
 
             if (s.DisableDpiScale)
@@ -1294,7 +1300,7 @@ namespace RobloxAccountManager.Services
                     {
                         if (s.VeryLowMemoryPriority || s.EnableMaxAlts)
                             SetProcessMemoryPriority(proc.Id, true);
-                        if (s.MaxRamPerTabMb >= 150)
+                        if (s.MaxRamPerTabMb >= 250)
                             SetProcessHardRamCap(proc.Id, s.MaxRamPerTabMb);
                     }
                     TrimProcessRam(proc.Id);
@@ -1438,30 +1444,144 @@ namespace RobloxAccountManager.Services
             return new Rectangle(targetX, targetY, targetW, targetH);
         }
 
-        public static int RestoreWindowBorders()
+        public static int RestoreWindowBorders(Screen targetScreen = null)
         {
-            List<KeyValuePair<IntPtr, IntPtr>> snapshot;
+            Dictionary<IntPtr, IntPtr> savedMap;
             lock (StyleLock)
             {
                 PruneDeadWindowStyles();
-                snapshot = SavedWindowStyles.ToList();
+                savedMap = new Dictionary<IntPtr, IntPtr>(SavedWindowStyles);
                 SavedWindowStyles.Clear();
             }
 
+            Rectangle area = (targetScreen ?? Screen.PrimaryScreen).WorkingArea;
+            var handles = new List<IntPtr>();
+            var seen = new HashSet<IntPtr>();
+
+            var activeWindows = MultiInstanceService.GetActiveRobloxWindows();
+            try
+            {
+                foreach (var proc in activeWindows)
+                {
+                    try
+                    {
+                        IntPtr hWnd = proc.MainWindowHandle;
+                        if (hWnd != IntPtr.Zero && IsWindow(hWnd) && seen.Add(hWnd))
+                            handles.Add(hWnd);
+                    }
+                    catch { }
+                }
+            }
+            finally
+            {
+                foreach (var p in activeWindows) p.Dispose();
+            }
+
+            foreach (var h in savedMap.Keys)
+            {
+                if (h != IntPtr.Zero && IsWindow(h) && seen.Add(h))
+                    handles.Add(h);
+            }
+
+            long frameBits = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
             int restored = 0;
-            foreach (var kv in snapshot)
+            int cascadeIdx = 0;
+
+            foreach (IntPtr hWnd in handles)
             {
                 try
                 {
-                    if (kv.Key == IntPtr.Zero || !IsWindow(kv.Key)) continue;
-                    SetWindowLongPtr(kv.Key, GWL_STYLE, kv.Value);
-                    SetWindowPos(kv.Key, IntPtr.Zero, 0, 0, 0, 0,
-                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-                    restored++;
+                    bool changed = false;
+                    IntPtr curStylePtr = GetWindowLongPtr(hWnd, GWL_STYLE);
+                    long curStyle = curStylePtr.ToInt64();
+                    bool missingBorder = (curStyle & WS_CAPTION) == 0 || (curStyle & WS_THICKFRAME) == 0;
+
+                    if (savedMap.TryGetValue(hWnd, out IntPtr origStyle))
+                    {
+                        long targetStyle = origStyle.ToInt64() | frameBits;
+                        SetWindowLongPtr(hWnd, GWL_STYLE, new IntPtr(targetStyle));
+                        SetWindowPos(hWnd, IntPtr.Zero, 0, 0, 0, 0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                        changed = true;
+                    }
+                    else if (missingBorder)
+                    {
+                        SetWindowLongPtr(hWnd, GWL_STYLE, new IntPtr(curStyle | frameBits));
+                        SetWindowPos(hWnd, IntPtr.Zero, 0, 0, 0, 0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                        changed = true;
+                    }
+
+                    if (GetWindowRect(hWnd, out RECT r) && (r.Width < 760 || r.Height < 540))
+                    {
+                        if (IsIconic(hWnd))
+                            ShowWindow(hWnd, SW_RESTORE);
+
+                        int w = Math.Min(880, Math.Max(640, area.Width - 60));
+                        int h = Math.Min(640, Math.Max(480, area.Height - 60));
+                        int offset = (cascadeIdx * 28) % 160;
+                        int x = Math.Min(area.Left + 40 + offset, Math.Max(area.Left, area.Right - w));
+                        int y = Math.Min(area.Top + 30 + offset, Math.Max(area.Top, area.Bottom - h));
+                        SetWindowPos(hWnd, IntPtr.Zero, x, y, w, h,
+                            SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+                        cascadeIdx++;
+                        changed = true;
+                    }
+
+                    if (changed)
+                        restored++;
                 }
                 catch { }
             }
             return restored;
+        }
+
+        public static bool ExpandWindowHandle(IntPtr hWnd, Screen targetScreen = null)
+        {
+            if (hWnd == IntPtr.Zero || !IsWindow(hWnd))
+                return false;
+
+            try
+            {
+                IntPtr savedStyle = IntPtr.Zero;
+                bool hadSaved;
+                lock (StyleLock)
+                {
+                    hadSaved = SavedWindowStyles.TryGetValue(hWnd, out savedStyle);
+                    if (hadSaved)
+                        SavedWindowStyles.Remove(hWnd);
+                }
+
+                long frameBits = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+                long baseStyle = hadSaved ? savedStyle.ToInt64() : GetWindowLongPtr(hWnd, GWL_STYLE).ToInt64();
+                SetWindowLongPtr(hWnd, GWL_STYLE, new IntPtr(baseStyle | frameBits));
+
+                if (IsIconic(hWnd) || IsZoomed(hWnd))
+                    ShowWindow(hWnd, SW_RESTORE);
+
+                Rectangle area = (targetScreen ?? Screen.PrimaryScreen).WorkingArea;
+                int w = Math.Min(920, Math.Max(640, area.Width - 40));
+                int h = Math.Min(680, Math.Max(480, area.Height - 40));
+                int x = area.Left + Math.Max(0, (area.Width - w) / 2);
+                int y = area.Top + Math.Max(0, (area.Height - h) / 2);
+
+                SetWindowPos(hWnd, IntPtr.Zero, x, y, w, h,
+                    SWP_NOZORDER | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+                SetForegroundWindow(hWnd);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool ExpandAccountWindow(Account account, Screen targetScreen = null)
+        {
+            if (account == null) return false;
+            IntPtr hWnd = AfkAutomationService.FindWindowForAccount(account);
+            if (hWnd == IntPtr.Zero) return false;
+            return ExpandWindowHandle(hWnd, targetScreen);
         }
 
         public static int ArrangeAfkCompactTiles(Screen targetScreen = null, int tileW = 320, int tileH = 200, bool borderless = true)
