@@ -15,8 +15,15 @@ namespace RobloxAccountManager
         private static Mutex AppMutex;
 
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
+            if (args != null && args.Length > 0 &&
+                string.Equals(args[0], "--deep-clean-ram", StringComparison.OrdinalIgnoreCase))
+            {
+                GameOptimizerService.ExecuteElevatedDeepRamClean(args.Length > 1 ? args[1] : null);
+                return;
+            }
+
             try
             {
                 ServicePointManager.Expect100Continue = true;

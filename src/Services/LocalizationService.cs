@@ -251,6 +251,7 @@ namespace RobloxAccountManager.Services
             // Optimizer UI & Actions
             ["main.btn_optimize"] = "Optimize",
             ["multi.menu_trim_ram"] = "Optimize RAM Now (Trim Working Set)",
+            ["multi.menu_deep_ram"] = "Deep Clean System RAM (Admin)",
             ["multi.menu_afk_tiles"] = "Arrange Ultra-Compact AFK Tiles (320×200)",
             ["multi.menu_afk_tiles_fmt"] = "Arrange Ultra-Compact AFK Tiles ({0}×{1})",
             ["multi.menu_restore_borders"] = "Restore Roblox Window Borders",
@@ -298,6 +299,8 @@ namespace RobloxAccountManager.Services
             ["opt.grp_ram"] = "RAM & CPU AFK Optimizer (Live)",
             ["opt.ram_badge_fmt"] = "Tabs: {0}  •  RAM: {1:0.0} MB",
             ["opt.chk_autotrim"] = "Auto-trim RAM (EmptyWorkingSet)",
+            ["opt.chk_hard_ram_cap"] = "Hard RAM cap / tab (MB):",
+            ["opt.chk_very_low_mem"] = "VeryLow RAM Prio",
             ["opt.lbl_interval"] = "Interval (sec):",
             ["opt.lbl_priority"] = "CPU Priority (AFK):",
             ["opt.prio_normal"] = "Normal",
@@ -305,7 +308,8 @@ namespace RobloxAccountManager.Services
             ["opt.prio_idle"] = "Idle (Ultra Low)",
             ["opt.chk_compact"] = "AFK compact tiles:",
             ["opt.chk_borderless"] = "Borderless (ultra-small)",
-            ["opt.btn_trim_now"] = "Trim RAM Now",
+            ["opt.btn_trim_now"] = "Trim RAM",
+            ["opt.btn_deep_ram"] = "Deep RAM",
             ["opt.btn_afk_grid"] = "Compact Grid",
             ["opt.btn_clean_cache"] = "Clean Cache",
             ["opt.btn_restore"] = "Restore Defaults",
@@ -313,6 +317,9 @@ namespace RobloxAccountManager.Services
 
             ["opt.msg_trim_none"] = "No running Roblox processes found to optimize.",
             ["opt.msg_trim_done_fmt"] = "Optimized RAM across {0} Roblox tab(s):\n\n• Before: {1:0.0} MB\n• After: {2:0.0} MB\n• Freed: {3:0.0} MB",
+            ["opt.msg_deep_ram_done_fmt"] = "System-wide deep RAM clean completed!\n\n• RAM load: {0}% → {1}%\n• Free RAM: {2:0.0} MB → {3:0.0} MB\n• Newly freed: +{4:0.0} MB",
+            ["opt.msg_deep_ram_cancelled"] = "Administrator permission was cancelled.",
+            ["opt.msg_deep_ram_err_fmt"] = "Could not run deep system RAM clean:\n{0}",
             ["opt.msg_cache_done_fmt"] = "Cleaned Roblox temporary cache safely:\n\n• Files deleted: {0}\n• Disk freed: {1:0.0} MB",
             ["opt.msg_restore_confirm"] = "Restore stock Roblox graphics settings and remove custom ClientAppSettings.json?",
             ["opt.msg_restore_done"] = "Restored default Roblox settings.",
@@ -349,8 +356,8 @@ namespace RobloxAccountManager.Services
             ["opt.chk_auto_relaunch"] = "Auto-relaunch on crash (check sec):",
             ["opt.btn_clear_watch_fmt"] = "Clear Watchlist ({0})",
             ["opt.chk_rename_win"] = "Label Roblox window titles with account name ([Name] - Roblox)",
-            ["opt.sum_low"] = "Low textures, no grass/shadows/Post-FX, Quality 1, 30 FPS, Max Alts EcoQoS.",
-            ["opt.sum_ultra"] = "Maximum AFK: 15 FPS, muted audio, compact tiles, Max Alts & Auto Anti-AFK."
+            ["opt.sum_low"] = "Low textures, no grass/shadows/Post-FX, Quality 1, 30 FPS, 400 MB cap, EcoQoS.",
+            ["opt.sum_ultra"] = "Maximum AFK: 15 FPS, muted, 250 MB RAM cap, EcoQoS & Auto Anti-AFK."
         };
 
         private static readonly Dictionary<string, string> Vi = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -597,6 +604,7 @@ namespace RobloxAccountManager.Services
             // Optimizer UI & Actions
             ["main.btn_optimize"] = "Tối ưu",
             ["multi.menu_trim_ram"] = "Giải phóng RAM ngay (Trim Working Set)",
+            ["multi.menu_deep_ram"] = "Dọn sâu RAM hệ thống (Admin)",
             ["multi.menu_afk_tiles"] = "Xếp cửa sổ AFK siêu gọn (320×200)",
             ["multi.menu_afk_tiles_fmt"] = "Xếp cửa sổ AFK siêu gọn ({0}×{1})",
             ["multi.menu_restore_borders"] = "Khôi phục viền cửa sổ Roblox",
@@ -644,6 +652,8 @@ namespace RobloxAccountManager.Services
             ["opt.grp_ram"] = "Tối ưu RAM & CPU trực tiếp (AFK)",
             ["opt.ram_badge_fmt"] = "Tab: {0}  •  RAM: {1:0.0} MB",
             ["opt.chk_autotrim"] = "Tự động dọn RAM (EmptyWorkingSet)",
+            ["opt.chk_hard_ram_cap"] = "Ép trần RAM / tab (MB):",
+            ["opt.chk_very_low_mem"] = "Ưu tiên RAM thấp",
             ["opt.lbl_interval"] = "Chu kỳ (giây):",
             ["opt.lbl_priority"] = "Ưu tiên CPU (AFK):",
             ["opt.prio_normal"] = "Bình thường",
@@ -651,7 +661,8 @@ namespace RobloxAccountManager.Services
             ["opt.prio_idle"] = "Thấp nhất (Idle)",
             ["opt.chk_compact"] = "Xếp AFK siêu gọn:",
             ["opt.chk_borderless"] = "Ẩn viền (siêu nhỏ)",
-            ["opt.btn_trim_now"] = "Dọn RAM ngay",
+            ["opt.btn_trim_now"] = "Dọn RAM",
+            ["opt.btn_deep_ram"] = "Dọn sâu RAM",
             ["opt.btn_afk_grid"] = "Xếp siêu gọn",
             ["opt.btn_clean_cache"] = "Dọn Cache",
             ["opt.btn_restore"] = "Khôi phục gốc",
@@ -659,6 +670,9 @@ namespace RobloxAccountManager.Services
 
             ["opt.msg_trim_none"] = "Hiện chưa có tiến trình Roblox nào đang chạy để dọn RAM.",
             ["opt.msg_trim_done_fmt"] = "Đã tối ưu RAM cho {0} tab Roblox:\n\n• Trước: {1:0.0} MB\n• Sau: {2:0.0} MB\n• Đã giải phóng: {3:0.0} MB",
+            ["opt.msg_deep_ram_done_fmt"] = "Đã dọn sâu RAM toàn hệ thống!\n\n• Mức dùng RAM: {0}% → {1}%\n• RAM trống: {2:0.0} MB → {3:0.0} MB\n• Đã giải phóng thêm: +{4:0.0} MB",
+            ["opt.msg_deep_ram_cancelled"] = "Bạn đã hủy quyền Administrator.",
+            ["opt.msg_deep_ram_err_fmt"] = "Không thể dọn sâu RAM hệ thống:\n{0}",
             ["opt.msg_cache_done_fmt"] = "Đã dọn sạch bộ nhớ đệm tạm của Roblox:\n\n• Số file đã xóa: {0}\n• Dung lượng giải phóng: {1:0.0} MB",
             ["opt.msg_restore_confirm"] = "Khôi phục cài đặt đồ họa Roblox gốc và xóa ClientAppSettings.json tùy chỉnh?",
             ["opt.msg_restore_done"] = "Đã khôi phục cài đặt gốc của Roblox.",
@@ -695,8 +709,8 @@ namespace RobloxAccountManager.Services
             ["opt.chk_auto_relaunch"] = "Tự mở lại khi văng (kiểm tra giây):",
             ["opt.btn_clear_watch_fmt"] = "Xóa theo dõi ({0})",
             ["opt.chk_rename_win"] = "Đổi tiêu đề cửa sổ Roblox theo tên tài khoản ([Tên] - Roblox)",
-            ["opt.sum_low"] = "Texture thấp, tắt cỏ/bóng/Post-FX, đồ họa 1, 30 FPS, Max Alts EcoQoS.",
-            ["opt.sum_ultra"] = "Tối đa treo máy: 15 FPS, tắt tiếng, cửa sổ gọn, Max Alts & Anti-AFK."
+            ["opt.sum_low"] = "Texture thấp, tắt cỏ/bóng/Post-FX, đồ họa 1, 30 FPS, trần 400 MB, EcoQoS.",
+            ["opt.sum_ultra"] = "Tối đa treo máy: 15 FPS, tắt tiếng, trần 250 MB RAM, EcoQoS & Anti-AFK."
         };
 
         public static void SetLanguage(string code)

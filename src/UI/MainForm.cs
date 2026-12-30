@@ -65,7 +65,7 @@ namespace RobloxAccountManager.UI
         private readonly ContextMenuStrip _multiMenu;
 
         private ToolStripMenuItem _mAppLogin, _mAppImport, _mCookie, _mWeb;
-        private ToolStripMenuItem _mMultiToggle, _mUnlockNow, _mDirect, _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist, _mGrid, _mCascade, _mAfkTiles, _mRestoreBorders, _mTrimRam, _mMin, _mCloseAll;
+        private ToolStripMenuItem _mMultiToggle, _mUnlockNow, _mDirect, _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist, _mGrid, _mCascade, _mAfkTiles, _mRestoreBorders, _mTrimRam, _mDeepRam, _mMin, _mCloseAll;
         private ToolStripMenuItem _mCtxJoin, _mCtxMoveGroup, _mCtxToggleGroup, _mCtxRefresh, _mCtxRobux, _mCtxCopyUser, _mCtxCopyId, _mCtxCopyCookie, _mCtxDelete;
 
         private string _availableUpdateUrl = UpdateCheckerService.ReleasesPageUrl;
@@ -478,6 +478,14 @@ namespace RobloxAccountManager.UI
 
             Load += MainForm_Load;
             FormClosing += MainForm_FormClosing;
+            Resize += (s, e) =>
+            {
+                if (!IsDisposed && WindowState == FormWindowState.Minimized)
+                {
+                    try { GameOptimizerService.TrimProcessRam(Process.GetCurrentProcess().Id); }
+                    catch { }
+                }
+            };
         }
 
         protected override void Dispose(bool disposing)
@@ -658,6 +666,7 @@ namespace RobloxAccountManager.UI
             _mAfkTiles = new ToolStripMenuItem();
             _mRestoreBorders = new ToolStripMenuItem();
             _mTrimRam = new ToolStripMenuItem();
+            _mDeepRam = new ToolStripMenuItem();
             _mMin = new ToolStripMenuItem();
             _mCloseAll = new ToolStripMenuItem();
 
@@ -778,6 +787,16 @@ namespace RobloxAccountManager.UI
                 else
                     MessageBox.Show(L.F("opt.msg_trim_done_fmt", count, before, after, freed), L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
+            _mDeepRam.Click += async (s, e) =>
+            {
+                var res = await GameOptimizerService.RunDeepSystemRamCleanWithElevationAsync();
+                if (res.cancelled)
+                    MessageBox.Show(L.T("opt.msg_deep_ram_cancelled"), L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                else if (!res.ok)
+                    MessageBox.Show(L.F("opt.msg_deep_ram_err_fmt", res.error), L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                else
+                    MessageBox.Show(L.F("opt.msg_deep_ram_done_fmt", res.loadBefore, res.loadAfter, res.availBeforeMb, res.availAfterMb, res.freedMb), L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
             _mMin.Click += (s, e) => MultiInstanceService.MinimizeAllWindows();
             _mCloseAll.Click += (s, e) =>
             {
@@ -797,7 +816,7 @@ namespace RobloxAccountManager.UI
                 new ToolStripSeparator(),
                 _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist,
                 new ToolStripSeparator(),
-                _mGrid, _mCascade, _mAfkTiles, _mRestoreBorders, _mTrimRam, _mMin, _mCloseAll
+                _mGrid, _mCascade, _mAfkTiles, _mRestoreBorders, _mTrimRam, _mDeepRam, _mMin, _mCloseAll
             });
             return menu;
         }
@@ -917,6 +936,7 @@ namespace RobloxAccountManager.UI
             _mAfkTiles.Text = L.F("multi.menu_afk_tiles_fmt", _settings.AfkTileWidth, _settings.AfkTileHeight);
             _mRestoreBorders.Text = L.T("multi.menu_restore_borders");
             _mTrimRam.Text = L.T("multi.menu_trim_ram");
+            _mDeepRam.Text = L.T("multi.menu_deep_ram");
             _mMin.Text = L.T("multi.menu_minimize");
 
             if (!string.IsNullOrEmpty(_availableUpdateVersion))

@@ -1,12 +1,14 @@
 using RobloxAccountManager.Models;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Xml.Linq;
@@ -19,9 +21,23 @@ namespace RobloxAccountManager.Services
         private const uint PROCESS_SET_INFORMATION = 0x0200;
         private const uint PROCESS_QUERY_INFORMATION = 0x0400;
         private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+        private const int ProcessMemoryPriority = 0;
         private const int ProcessPowerThrottling = 4;
+        private const uint MEMORY_PRIORITY_VERY_LOW = 1;
+        private const uint MEMORY_PRIORITY_NORMAL = 5;
         private const uint PROCESS_POWER_THROTTLING_CURRENT_VERSION = 1;
         private const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1;
+        private const uint QUOTA_LIMITS_HARDWS_MIN_DISABLE = 0x00000002;
+        private const uint QUOTA_LIMITS_HARDWS_MAX_ENABLE = 0x00000004;
+        private const uint QUOTA_LIMITS_HARDWS_MAX_DISABLE = 0x00000008;
+        private const int SystemMemoryListInformation = 80;
+        private const int MemoryEmptyWorkingSets = 2;
+        private const int MemoryFlushModifiedList = 3;
+        private const int MemoryPurgeStandbyList = 4;
+        private const int MemoryPurgeLowPriorityStandbyList = 5;
+        private const uint TOKEN_ADJUST_PRIVILEGES = 0x0020;
+        private const uint TOKEN_QUERY = 0x0008;
+        private const uint SE_PRIVILEGE_ENABLED = 0x00000002;
         private const int SW_RESTORE = 9;
         private const int GWL_STYLE = -16;
         private const long WS_CAPTION = 0x00C00000L;
@@ -41,6 +57,41 @@ namespace RobloxAccountManager.Services
             public uint Version;
             public uint ControlMask;
             public uint StateMask;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MEMORY_PRIORITY_INFORMATION
+        {
+            public uint MemoryPriority;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MEMORYSTATUSEX
+        {
+            public uint dwLength;
+            public uint dwMemoryLoad;
+            public ulong ullTotalPhys;
+            public ulong ullAvailPhys;
+            public ulong ullTotalPageFile;
+            public ulong ullAvailPageFile;
+            public ulong ullTotalVirtual;
+            public ulong ullAvailVirtual;
+            public ulong ullAvailExtendedVirtual;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LUID
+        {
+            public uint LowPart;
+            public int HighPart;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct TOKEN_PRIVILEGES
+        {
+            public uint PrivilegeCount;
+            public LUID Luid;
+            public uint Attributes;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -65,6 +116,33 @@ namespace RobloxAccountManager.Services
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool SetProcessInformation(IntPtr hProcess, int processInformationClass, ref PROCESS_POWER_THROTTLING_STATE processInformation, int processInformationSize);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetProcessInformation(IntPtr hProcess, int processInformationClass, ref MEMORY_PRIORITY_INFORMATION processInformation, int processInformationSize);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetProcessWorkingSetSizeEx(IntPtr hProcess, UIntPtr dwMinimumWorkingSetSize, UIntPtr dwMaximumWorkingSetSize, uint Flags);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetCurrentProcess();
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetSystemFileCacheSize(IntPtr min, IntPtr max, uint flags);
+
+        [DllImport("ntdll.dll")]
+        private static extern int NtSetSystemInformation(int SystemInformationClass, ref int SystemInformation, int SystemInformationLength);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool LookupPrivilegeValue(string lpSystemName, string lpName, out LUID lpLuid);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool AdjustTokenPrivileges(IntPtr TokenHandle, bool DisableAllPrivileges, ref TOKEN_PRIVILEGES NewState, uint BufferLength, IntPtr PreviousState, IntPtr ReturnLength);
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
@@ -120,6 +198,9 @@ namespace RobloxAccountManager.Services
 
         private static readonly object StyleLock = new object();
         private static readonly Dictionary<IntPtr, IntPtr> SavedWindowStyles = new Dictionary<IntPtr, IntPtr>();
+        private static readonly object MemLimitLock = new object();
+        private static readonly Dictionary<int, int> AppliedRamCaps = new Dictionary<int, int>();
+        private static readonly HashSet<int> AppliedVeryLowPids = new HashSet<int>();
 
         private static readonly object SyncLock = new object();
         private static AppSettings _settings;
@@ -161,6 +242,7 @@ namespace RobloxAccountManager.Services
                 catch { }
                 _timer = null;
             }
+            ResetMemoryLimitsAll();
         }
 
         private static void BackgroundTick()
@@ -171,7 +253,14 @@ namespace RobloxAccountManager.Services
 
             Process[] robloxProcs = Process.GetProcessesByName("RobloxPlayerBeta");
             if (robloxProcs.Length == 0)
+            {
+                lock (MemLimitLock)
+                {
+                    AppliedRamCaps.Clear();
+                    AppliedVeryLowPids.Clear();
+                }
                 return;
+            }
 
             try
             {
@@ -193,6 +282,11 @@ namespace RobloxAccountManager.Services
                     }
                 }
 
+                if (s.MaxRamPerTabMb >= 150 || s.VeryLowMemoryPriority || s.EnableMaxAlts)
+                    ApplyMemoryLimitsTick(s);
+                else
+                    ResetMemoryLimitsAll();
+
                 if (s.AutoTrimRam)
                 {
                     int intervalSec = Math.Max(15, Math.Min(s.RamTrimIntervalSeconds, 600));
@@ -207,6 +301,342 @@ namespace RobloxAccountManager.Services
             finally
             {
                 foreach (var p in robloxProcs) p.Dispose();
+            }
+        }
+
+        public static bool SetProcessHardRamCap(int pid, int maxMb)
+        {
+            IntPtr hProc = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION, false, (uint)pid);
+            if (hProc == IntPtr.Zero)
+                hProc = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
+            if (hProc == IntPtr.Zero)
+                return false;
+
+            try
+            {
+                if (maxMb <= 0)
+                {
+                    var defMin = new UIntPtr(32UL * 1024UL * 1024UL);
+                    var defMax = new UIntPtr(4096UL * 1024UL * 1024UL);
+                    uint disableFlags = QUOTA_LIMITS_HARDWS_MAX_DISABLE | QUOTA_LIMITS_HARDWS_MIN_DISABLE;
+                    if (SetProcessWorkingSetSizeEx(hProc, defMin, defMax, disableFlags))
+                        return true;
+                    var negOne = new UIntPtr(ulong.MaxValue);
+                    return SetProcessWorkingSetSizeEx(hProc, negOne, negOne, disableFlags);
+                }
+
+                int clampedMb = Math.Max(150, Math.Min(maxMb, 2048));
+                ulong minBytes = (ulong)Math.Min(32, Math.Max(16, clampedMb / 4)) * 1024UL * 1024UL;
+                ulong maxBytes = (ulong)clampedMb * 1024UL * 1024UL;
+                return SetProcessWorkingSetSizeEx(
+                    hProc,
+                    new UIntPtr(minBytes),
+                    new UIntPtr(maxBytes),
+                    QUOTA_LIMITS_HARDWS_MAX_ENABLE | QUOTA_LIMITS_HARDWS_MIN_DISABLE);
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                CloseHandle(hProc);
+            }
+        }
+
+        public static bool SetProcessMemoryPriority(int pid, bool veryLow)
+        {
+            IntPtr hProc = OpenProcess(PROCESS_SET_INFORMATION, false, (uint)pid);
+            if (hProc == IntPtr.Zero)
+                return false;
+
+            try
+            {
+                var info = new MEMORY_PRIORITY_INFORMATION
+                {
+                    MemoryPriority = veryLow ? MEMORY_PRIORITY_VERY_LOW : MEMORY_PRIORITY_NORMAL
+                };
+                return SetProcessInformation(hProc, ProcessMemoryPriority, ref info, Marshal.SizeOf(typeof(MEMORY_PRIORITY_INFORMATION)));
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                CloseHandle(hProc);
+            }
+        }
+
+        public static int ApplyMemoryLimitsTick(AppSettings s, bool bypassGracePeriod = false)
+        {
+            if (s == null) return 0;
+
+            int fgPid = s.EnableMaxAlts ? GetForegroundRobloxPid() : 0;
+            bool wantVeryLow = s.VeryLowMemoryPriority || s.EnableMaxAlts;
+            int capMb = s.MaxRamPerTabMb >= 150 ? Math.Max(150, Math.Min(s.MaxRamPerTabMb, 2048)) : 0;
+            var alive = new HashSet<int>();
+            int updated = 0;
+
+            foreach (Process proc in Process.GetProcessesByName("RobloxPlayerBeta"))
+            {
+                try
+                {
+                    int pid = proc.Id;
+                    alive.Add(pid);
+                    bool isFg = fgPid > 0 && pid == fgPid;
+
+                    if (isFg)
+                    {
+                        bool hadVeryLow;
+                        bool hadCap;
+                        lock (MemLimitLock)
+                        {
+                            hadVeryLow = AppliedVeryLowPids.Remove(pid);
+                            hadCap = AppliedRamCaps.Remove(pid);
+                        }
+                        if (hadVeryLow) SetProcessMemoryPriority(pid, false);
+                        if (hadCap) SetProcessHardRamCap(pid, 0);
+                        continue;
+                    }
+
+                    if (wantVeryLow)
+                    {
+                        bool alreadySet;
+                        lock (MemLimitLock)
+                            alreadySet = AppliedVeryLowPids.Contains(pid);
+                        if (!alreadySet && SetProcessMemoryPriority(pid, true))
+                        {
+                            lock (MemLimitLock) AppliedVeryLowPids.Add(pid);
+                            updated++;
+                        }
+                    }
+                    else
+                    {
+                        bool hadVeryLow;
+                        lock (MemLimitLock)
+                            hadVeryLow = AppliedVeryLowPids.Remove(pid);
+                        if (hadVeryLow) SetProcessMemoryPriority(pid, false);
+                    }
+
+                    if (capMb > 0)
+                    {
+                        double ageSec = 999.0;
+                        try { ageSec = (DateTime.Now - proc.StartTime).TotalSeconds; } catch { }
+                        if (!bypassGracePeriod && ageSec < 25.0)
+                            continue;
+
+                        int prevCap = 0;
+                        lock (MemLimitLock)
+                            AppliedRamCaps.TryGetValue(pid, out prevCap);
+
+                        if (prevCap != capMb && SetProcessHardRamCap(pid, capMb))
+                        {
+                            lock (MemLimitLock) AppliedRamCaps[pid] = capMb;
+                            updated++;
+                        }
+                    }
+                    else
+                    {
+                        bool hadCap;
+                        lock (MemLimitLock)
+                            hadCap = AppliedRamCaps.Remove(pid);
+                        if (hadCap) SetProcessHardRamCap(pid, 0);
+                    }
+                }
+                catch { }
+                finally { proc.Dispose(); }
+            }
+
+            lock (MemLimitLock)
+            {
+                var deadCaps = AppliedRamCaps.Keys.Where(id => !alive.Contains(id)).ToList();
+                foreach (int id in deadCaps) AppliedRamCaps.Remove(id);
+                AppliedVeryLowPids.RemoveWhere(id => !alive.Contains(id));
+            }
+
+            return updated;
+        }
+
+        public static void ResetMemoryLimitsAll()
+        {
+            List<int> capsToReset;
+            List<int> prioToReset;
+            lock (MemLimitLock)
+            {
+                capsToReset = AppliedRamCaps.Keys.ToList();
+                prioToReset = AppliedVeryLowPids.ToList();
+                AppliedRamCaps.Clear();
+                AppliedVeryLowPids.Clear();
+            }
+
+            var all = new HashSet<int>(capsToReset);
+            foreach (int id in prioToReset) all.Add(id);
+
+            foreach (Process proc in Process.GetProcessesByName("RobloxPlayerBeta"))
+            {
+                try { all.Add(proc.Id); }
+                catch { }
+                finally { proc.Dispose(); }
+            }
+
+            foreach (int pid in all)
+            {
+                try
+                {
+                    SetProcessHardRamCap(pid, 0);
+                    SetProcessMemoryPriority(pid, false);
+                }
+                catch { }
+            }
+        }
+
+        private static bool TryEnablePrivilege(string privilegeName)
+        {
+            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out IntPtr token))
+                return false;
+            try
+            {
+                if (!LookupPrivilegeValue(null, privilegeName, out LUID luid))
+                    return false;
+                var tp = new TOKEN_PRIVILEGES
+                {
+                    PrivilegeCount = 1,
+                    Luid = luid,
+                    Attributes = SE_PRIVILEGE_ENABLED
+                };
+                return AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                CloseHandle(token);
+            }
+        }
+
+        private static (int load, double availMb) QuerySystemMemory()
+        {
+            var status = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX)) };
+            if (!GlobalMemoryStatusEx(ref status))
+                return (0, 0);
+            return ((int)status.dwMemoryLoad, status.ullAvailPhys / 1048576.0);
+        }
+
+        public static (int loadBefore, int loadAfter, double availBeforeMb, double availAfterMb, double freedMb) RunDeepSystemRamCleanLocal()
+        {
+            var (loadBefore, availBefore) = QuerySystemMemory();
+
+            TryEnablePrivilege("SeProfileSingleProcessPrivilege");
+            TryEnablePrivilege("SeIncreaseQuotaPrivilege");
+
+            try
+            {
+                int cmd = MemoryEmptyWorkingSets;
+                NtSetSystemInformation(SystemMemoryListInformation, ref cmd, sizeof(int));
+            }
+            catch { }
+
+            try
+            {
+                int cmd = MemoryFlushModifiedList;
+                NtSetSystemInformation(SystemMemoryListInformation, ref cmd, sizeof(int));
+            }
+            catch { }
+
+            try
+            {
+                SetSystemFileCacheSize(new IntPtr(-1), new IntPtr(-1), 0);
+            }
+            catch { }
+
+            try
+            {
+                int cmd = MemoryPurgeLowPriorityStandbyList;
+                NtSetSystemInformation(SystemMemoryListInformation, ref cmd, sizeof(int));
+            }
+            catch { }
+
+            try
+            {
+                int cmd = MemoryPurgeStandbyList;
+                NtSetSystemInformation(SystemMemoryListInformation, ref cmd, sizeof(int));
+            }
+            catch { }
+
+            var (loadAfter, availAfter) = QuerySystemMemory();
+            double freed = Math.Max(0.0, availAfter - availBefore);
+            return (loadBefore, loadAfter, availBefore, availAfter, freed);
+        }
+
+        public static void ExecuteElevatedDeepRamClean(string outputPath)
+        {
+            var (lb, la, ab, aa, freed) = RunDeepSystemRamCleanLocal();
+            if (!string.IsNullOrWhiteSpace(outputPath))
+            {
+                try
+                {
+                    string line = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}|{1}|{2:0.##}|{3:0.##}|{4:0.##}",
+                        lb, la, ab, aa, freed);
+                    File.WriteAllText(outputPath, line);
+                }
+                catch { }
+            }
+        }
+
+        public static async Task<(bool ok, bool cancelled, int loadBefore, int loadAfter, double availBeforeMb, double availAfterMb, double freedMb, string error)> RunDeepSystemRamCleanWithElevationAsync()
+        {
+            string exePath = Application.ExecutablePath;
+            string tempOut = Path.Combine(Path.GetTempPath(), "rmt_deepclean_" + Guid.NewGuid().ToString("N") + ".txt");
+
+            try
+            {
+                var psi = new ProcessStartInfo(exePath)
+                {
+                    Arguments = "--deep-clean-ram \"" + tempOut + "\"",
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    WindowStyle = ProcessWindowStyle.Hidden
+                };
+
+                using Process proc = Process.Start(psi);
+                if (proc == null)
+                    return (false, false, 0, 0, 0, 0, 0, "Could not start elevated helper.");
+
+                await Task.Run(() => { try { proc.WaitForExit(30000); } catch { } });
+
+                if (File.Exists(tempOut))
+                {
+                    string raw = File.ReadAllText(tempOut).Trim();
+                    string[] parts = raw.Split('|');
+                    if (parts.Length == 5 &&
+                        int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int lb) &&
+                        int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int la) &&
+                        double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double ab) &&
+                        double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double aa) &&
+                        double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double fr))
+                    {
+                        return (true, false, lb, la, ab, aa, fr, string.Empty);
+                    }
+                }
+
+                return (false, false, 0, 0, 0, 0, 0, "No result returned from elevated helper.");
+            }
+            catch (Win32Exception wex) when (wex.NativeErrorCode == 1223)
+            {
+                return (false, true, 0, 0, 0, 0, 0, string.Empty);
+            }
+            catch (Exception ex)
+            {
+                return (false, false, 0, 0, 0, 0, 0, ex.GetBaseException().Message);
+            }
+            finally
+            {
+                try { if (File.Exists(tempOut)) File.Delete(tempOut); } catch { }
             }
         }
 
@@ -312,6 +742,8 @@ namespace RobloxAccountManager.Services
                 s.AfkTileWidth = 320;
                 s.AfkTileHeight = 200;
                 s.AfkBorderlessCompact = true;
+                s.MaxRamPerTabMb = 0;
+                s.VeryLowMemoryPriority = false;
                 s.EnableMaxAlts = false;
                 s.UnlockFps = true;
                 s.MaxFps = 60;
@@ -327,6 +759,8 @@ namespace RobloxAccountManager.Services
                 s.MuteAfkAudio = false;
                 s.AutoTrimRam = true;
                 s.RamTrimIntervalSeconds = 60;
+                s.MaxRamPerTabMb = 400;
+                s.VeryLowMemoryPriority = true;
                 s.CpuPriorityMode = "BelowNormal";
                 s.CompactAfkWindow = false;
                 s.AfkTileWidth = 360;
@@ -347,6 +781,8 @@ namespace RobloxAccountManager.Services
                 s.MuteAfkAudio = true;
                 s.AutoTrimRam = true;
                 s.RamTrimIntervalSeconds = 45;
+                s.MaxRamPerTabMb = 250;
+                s.VeryLowMemoryPriority = true;
                 s.CpuPriorityMode = "BelowNormal";
                 s.CompactAfkWindow = true;
                 s.AfkTileWidth = 280;
@@ -369,6 +805,8 @@ namespace RobloxAccountManager.Services
                 s.MuteAfkAudio = false;
                 s.AutoTrimRam = false;
                 s.RamTrimIntervalSeconds = 60;
+                s.MaxRamPerTabMb = 0;
+                s.VeryLowMemoryPriority = false;
                 s.CpuPriorityMode = "Normal";
                 s.CompactAfkWindow = false;
                 s.AfkTileWidth = 320;
@@ -406,6 +844,9 @@ namespace RobloxAccountManager.Services
                 flags["DFFlagTextureQualityOverrideEnabled"] = true;
                 flags["DFIntTextureQualityOverride"] = 0;
                 flags["FIntDebugForceMSAASamples"] = 0;
+                flags["FFlagDebugSkyGray"] = true;
+                flags["DFIntCSGLevelOfDetailSwitchingDistance"] = 0;
+                flags["DFIntCSGLevelOfDetailSwitchingDistanceL12"] = 0;
             }
 
             if (s.DisableDpiScale)
@@ -791,6 +1232,7 @@ namespace RobloxAccountManager.Services
 
             s.EnableMaxAlts = false;
             ResetEfficiencyModeAll("Normal");
+            ResetMemoryLimitsAll();
         }
 
         public static (int count, double totalMb) GetRobloxMemoryStats()
@@ -837,6 +1279,8 @@ namespace RobloxAccountManager.Services
             int count = 0;
             long bytesBefore = 0;
             long bytesAfter = 0;
+            AppSettings s;
+            lock (SyncLock) s = _settings;
 
             foreach (Process proc in Process.GetProcessesByName("RobloxPlayerBeta"))
             {
@@ -846,6 +1290,13 @@ namespace RobloxAccountManager.Services
                         continue;
                     count++;
                     bytesBefore += proc.WorkingSet64;
+                    if (s != null)
+                    {
+                        if (s.VeryLowMemoryPriority || s.EnableMaxAlts)
+                            SetProcessMemoryPriority(proc.Id, true);
+                        if (s.MaxRamPerTabMb >= 150)
+                            SetProcessHardRamCap(proc.Id, s.MaxRamPerTabMb);
+                    }
                     TrimProcessRam(proc.Id);
                     proc.Refresh();
                     bytesAfter += proc.WorkingSet64;

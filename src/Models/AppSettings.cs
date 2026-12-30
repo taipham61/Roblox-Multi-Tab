@@ -23,6 +23,8 @@ namespace RobloxAccountManager.Models
         public bool MuteAfkAudio { get; set; } = false;
         public bool AutoTrimRam { get; set; } = false;
         public int RamTrimIntervalSeconds { get; set; } = 60;
+        public int MaxRamPerTabMb { get; set; } = 0;
+        public bool VeryLowMemoryPriority { get; set; } = false;
         public string CpuPriorityMode { get; set; } = "Normal";
         public bool CompactAfkWindow { get; set; } = false;
         public int AfkTileWidth { get; set; } = 320;
