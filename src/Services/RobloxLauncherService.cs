@@ -315,11 +315,20 @@ namespace RobloxAccountManager.Services
                 }
 
                 account.LastUsed = DateTime.Now;
+                AfkAutomationService.RegisterLaunchedSession(account, placeId, jobIdOrVip, followUser);
                 _ = Task.Run(async () =>
                 {
                     await MultiInstanceService.WaitForNewInstanceAndUnlockAsync(beforePids, 18, token);
-                    if (settings != null && !string.Equals(settings.CpuPriorityMode, "Normal", StringComparison.OrdinalIgnoreCase))
-                        GameOptimizerService.ApplyCpuPriorityToRunningTabs(settings.CpuPriorityMode);
+                    if (settings != null)
+                    {
+                        if (settings.EnableMaxAlts)
+                            GameOptimizerService.ApplyMaxAltsTick(settings);
+                        else if (!string.Equals(settings.CpuPriorityMode, "Normal", StringComparison.OrdinalIgnoreCase))
+                            GameOptimizerService.ApplyCpuPriorityToRunningTabs(settings.CpuPriorityMode);
+
+                        if (settings.RenameWindowsToAccount)
+                            AfkAutomationService.RefreshWindowTitlesNow(settings);
+                    }
                 });
                 return (true, "OK");
             }

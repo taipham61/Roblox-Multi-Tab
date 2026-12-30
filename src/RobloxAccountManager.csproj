@@ -64,6 +64,8 @@
     <Compile Include="Services\RobloxLauncherService.cs" />
     <Compile Include="Services\RobloxAppImporterService.cs" />
     <Compile Include="Services\GameOptimizerService.cs" />
+    <Compile Include="Services\AfkAutomationService.cs" />
+    <Compile Include="Services\UpdateCheckerService.cs" />
     <Compile Include="UI\ThemeManager.cs" />
     <Compile Include="UI\Controls\ModernButton.cs">
       <SubType>Component</SubType>

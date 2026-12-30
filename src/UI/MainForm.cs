@@ -21,6 +21,7 @@ namespace RobloxAccountManager.UI
         private string _masterPassword;
 
         private readonly Panel _headerPanel;
+        private readonly ModernButton _btnUpdateAvailable;
         private readonly ModernButton _btnOptimize;
         private readonly ModernButton _btnTheme;
         private readonly ModernButton _btnSettings;
@@ -64,8 +65,11 @@ namespace RobloxAccountManager.UI
         private readonly ContextMenuStrip _multiMenu;
 
         private ToolStripMenuItem _mAppLogin, _mAppImport, _mCookie, _mWeb;
-        private ToolStripMenuItem _mMultiToggle, _mUnlockNow, _mDirect, _mGrid, _mCascade, _mAfkTiles, _mTrimRam, _mMin, _mCloseAll;
+        private ToolStripMenuItem _mMultiToggle, _mUnlockNow, _mDirect, _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist, _mGrid, _mCascade, _mAfkTiles, _mTrimRam, _mMin, _mCloseAll;
         private ToolStripMenuItem _mCtxJoin, _mCtxMoveGroup, _mCtxToggleGroup, _mCtxRefresh, _mCtxRobux, _mCtxCopyUser, _mCtxCopyId, _mCtxCopyCookie, _mCtxDelete;
+
+        private string _availableUpdateUrl = UpdateCheckerService.ReleasesPageUrl;
+        private string _availableUpdateVersion = string.Empty;
 
         private readonly ToolTip _toolTip = new ToolTip();
         private readonly System.Windows.Forms.Timer _placeDebounceTimer;
@@ -112,6 +116,21 @@ namespace RobloxAccountManager.UI
                 Size = new Size(960, 56),
                 Tag = "Header"
             };
+            _btnUpdateAvailable = new ModernButton
+            {
+                Location = new Point(604, 13),
+                Size = new Size(86, 30),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Variant = ButtonVariant.PrimaryGradient,
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
+                Visible = false
+            };
+            _btnUpdateAvailable.Click += (s, e) =>
+            {
+                try { Process.Start(new ProcessStartInfo(_availableUpdateUrl) { UseShellExecute = true }); }
+                catch { }
+            };
+
             _btnOptimize = new ModernButton
             {
                 Location = new Point(698, 13),
@@ -155,6 +174,7 @@ namespace RobloxAccountManager.UI
                 }, ApplyLanguage);
                 f.ShowDialog(this);
             };
+            _headerPanel.Controls.Add(_btnUpdateAvailable);
             _headerPanel.Controls.Add(_btnOptimize);
             _headerPanel.Controls.Add(_btnTheme);
             _headerPanel.Controls.Add(_btnSettings);
@@ -527,9 +547,9 @@ namespace RobloxAccountManager.UI
                 TextRenderer.DrawText(g, "MULTI-", _owner._brandFont, new Point(tx + sRoblox.Width, ty), ThemeManager.AccentOrangeWarm, flags);
                 TextRenderer.DrawText(g, "TAB", _owner._brandFont, new Point(tx + sRoblox.Width + sMulti.Width, ty), ThemeManager.AccentSecondary, flags);
 
-                // x64 pill badge
+                // v1.1 x64 pill badge
                 int bx = tx + sRoblox.Width + sMulti.Width + sTab.Width + 8;
-                Rectangle badgeRect = new Rectangle(bx, 19, 32, 18);
+                Rectangle badgeRect = new Rectangle(bx, 19, 54, 18);
                 using (var bp = ThemeManager.CreateRoundedRectPath(badgeRect, 5))
                 using (var bb = new SolidBrush(ThemeManager.CyanTintBg))
                 using (var bpen = new Pen(Color.FromArgb(140, ThemeManager.AccentSecondary), 1f))
@@ -537,12 +557,12 @@ namespace RobloxAccountManager.UI
                     g.FillPath(bb, bp);
                     g.DrawPath(bpen, bp);
                 }
-                TextRenderer.DrawText(g, "x64", _owner._badgeFont, badgeRect,
+                TextRenderer.DrawText(g, "v1.1 x64", _owner._badgeFont, badgeRect,
                     ThemeManager.CurrentSettings.IsDarkMode ? ThemeManager.AccentSecondary : ThemeManager.AccentBlue,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
 
-                // Live status pills (drawn right-to-left before Optimize button)
-                int rightEdge = _owner._btnOptimize.Left - 10;
+                // Live status pills (drawn right-to-left before Optimize / Update button)
+                int rightEdge = (_owner._btnUpdateAvailable.Visible ? _owner._btnUpdateAvailable.Left : _owner._btnOptimize.Left) - 10;
                 int brandEnd = badgeRect.Right + 14;
 
                 bool multiOn = MultiInstanceService.IsEnabled;
@@ -628,6 +648,11 @@ namespace RobloxAccountManager.UI
             _mMultiToggle = new ToolStripMenuItem { CheckOnClick = false };
             _mUnlockNow = new ToolStripMenuItem();
             _mDirect = new ToolStripMenuItem { CheckOnClick = false };
+            _mMaxAltsToggle = new ToolStripMenuItem { CheckOnClick = false };
+            _mAntiAfkToggle = new ToolStripMenuItem { CheckOnClick = false };
+            _mAutoRelaunchToggle = new ToolStripMenuItem { CheckOnClick = false };
+            _mRenameWinToggle = new ToolStripMenuItem { CheckOnClick = false };
+            _mClearWatchlist = new ToolStripMenuItem();
             _mGrid = new ToolStripMenuItem();
             _mCascade = new ToolStripMenuItem();
             _mAfkTiles = new ToolStripMenuItem();
@@ -639,6 +664,11 @@ namespace RobloxAccountManager.UI
             {
                 _mMultiToggle.Checked = _settings.EnableMultiRoblox;
                 _mDirect.Checked = _settings.DirectJoin;
+                _mMaxAltsToggle.Checked = _settings.EnableMaxAlts;
+                _mAntiAfkToggle.Checked = _settings.EnableAntiAfk;
+                _mAutoRelaunchToggle.Checked = _settings.EnableAutoRelaunch;
+                _mRenameWinToggle.Checked = _settings.RenameWindowsToAccount;
+                _mClearWatchlist.Text = L.F("multi.menu_clear_watch_fmt", AfkAutomationService.TrackedSessionCount);
                 int count = MultiInstanceService.GetActiveTabCount();
                 _mGrid.Text = L.F("multi.menu_grid_fmt", count);
                 _mCloseAll.Text = L.F("multi.menu_close_all_fmt", count);
@@ -674,6 +704,46 @@ namespace RobloxAccountManager.UI
                 StorageService.SaveSettings(_settings);
             };
 
+            _mMaxAltsToggle.Click += (s, e) =>
+            {
+                _settings.EnableMaxAlts = !_settings.EnableMaxAlts;
+                StorageService.SaveSettings(_settings);
+                GameOptimizerService.UpdateSettings(_settings);
+                if (_settings.EnableMaxAlts)
+                    GameOptimizerService.ApplyMaxAltsTick(_settings);
+                else
+                    GameOptimizerService.ResetEfficiencyModeAll(_settings.CpuPriorityMode);
+            };
+
+            _mAntiAfkToggle.Click += (s, e) =>
+            {
+                _settings.EnableAntiAfk = !_settings.EnableAntiAfk;
+                StorageService.SaveSettings(_settings);
+                AfkAutomationService.UpdateSettings(_settings);
+            };
+
+            _mAutoRelaunchToggle.Click += (s, e) =>
+            {
+                _settings.EnableAutoRelaunch = !_settings.EnableAutoRelaunch;
+                StorageService.SaveSettings(_settings);
+                AfkAutomationService.UpdateSettings(_settings);
+            };
+
+            _mRenameWinToggle.Click += (s, e) =>
+            {
+                _settings.RenameWindowsToAccount = !_settings.RenameWindowsToAccount;
+                StorageService.SaveSettings(_settings);
+                AfkAutomationService.UpdateSettings(_settings);
+                if (_settings.RenameWindowsToAccount)
+                    AfkAutomationService.RefreshWindowTitlesNow(_settings, _accounts);
+            };
+
+            _mClearWatchlist.Click += (s, e) =>
+            {
+                AfkAutomationService.ClearTrackedSessions();
+                MessageBox.Show(L.T("multi.watch_cleared"), L.T("main.btn_multitab"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+
             _mGrid.Click += (s, e) => ArrangeGridWithFeedback();
             _mCascade.Click += (s, e) =>
             {
@@ -700,12 +770,20 @@ namespace RobloxAccountManager.UI
                 if (count == 0) return;
                 if (MessageBox.Show(L.F("multi.close_all_confirm_fmt", count), L.T("multi.close_all_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
                 {
+                    AfkAutomationService.ClearTrackedSessions();
                     MultiInstanceService.CloseAllRobloxWindows();
                     UpdateStatusBar();
                 }
             };
 
-            menu.Items.AddRange(new ToolStripItem[] { _mMultiToggle, _mUnlockNow, _mDirect, new ToolStripSeparator(), _mGrid, _mCascade, _mAfkTiles, _mTrimRam, _mMin, _mCloseAll });
+            menu.Items.AddRange(new ToolStripItem[]
+            {
+                _mMultiToggle, _mUnlockNow, _mDirect,
+                new ToolStripSeparator(),
+                _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist,
+                new ToolStripSeparator(),
+                _mGrid, _mCascade, _mAfkTiles, _mTrimRam, _mMin, _mCloseAll
+            });
             return menu;
         }
 
@@ -816,10 +894,20 @@ namespace RobloxAccountManager.UI
             _mMultiToggle.Text = L.T("multi.menu_toggle");
             _mUnlockNow.Text = L.T("multi.menu_unlock_now");
             _mDirect.Text = L.T("multi.menu_direct");
+            _mMaxAltsToggle.Text = L.T("multi.menu_max_alts");
+            _mAntiAfkToggle.Text = L.T("multi.menu_anti_afk");
+            _mAutoRelaunchToggle.Text = L.T("multi.menu_auto_relaunch");
+            _mRenameWinToggle.Text = L.T("multi.menu_rename_win");
             _mCascade.Text = L.T("multi.menu_cascade");
             _mAfkTiles.Text = L.T("multi.menu_afk_tiles");
             _mTrimRam.Text = L.T("multi.menu_trim_ram");
             _mMin.Text = L.T("multi.menu_minimize");
+
+            if (!string.IsNullOrEmpty(_availableUpdateVersion))
+            {
+                _btnUpdateAvailable.Text = L.F("main.btn_update_fmt", _availableUpdateVersion);
+                _toolTip.SetToolTip(_btnUpdateAvailable, L.F("main.tip_update_fmt", _availableUpdateVersion));
+            }
 
             _mCtxJoin.Text = L.T("ctx.join");
             _mCtxMoveGroup.Text = L.T("ctx.move_group");
@@ -844,9 +932,35 @@ namespace RobloxAccountManager.UI
             _accountList.StretchColumnToFill(2);
             MultiInstanceService.Initialize(_settings.EnableMultiRoblox, _settings.LockCookiesFile);
             GameOptimizerService.Initialize(_settings);
+            AfkAutomationService.Initialize(_settings, () => _accounts);
             RefreshAccountList();
             UpdateShuffleVisual();
             UpdateStatusBar();
+
+            if (_settings.CheckUpdatesOnStartup)
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var upd = await UpdateCheckerService.CheckForUpdateAsync();
+                        if (upd.Success && upd.IsUpdateAvailable && !IsDisposed && !Disposing)
+                        {
+                            BeginInvoke((Action)(() =>
+                            {
+                                if (IsDisposed || Disposing) return;
+                                _availableUpdateVersion = upd.LatestVersion;
+                                _availableUpdateUrl = upd.ReleaseUrl;
+                                _btnUpdateAvailable.Text = L.F("main.btn_update_fmt", upd.LatestVersion);
+                                _toolTip.SetToolTip(_btnUpdateAvailable, L.F("main.tip_update_fmt", upd.LatestVersion));
+                                _btnUpdateAvailable.Visible = true;
+                                _headerPanel.Invalidate();
+                            }));
+                        }
+                    }
+                    catch { }
+                });
+            }
 
             if (!string.IsNullOrWhiteSpace(_txtPlaceId.Text))
                 await ResolvePlaceNameAsync();
@@ -862,6 +976,7 @@ namespace RobloxAccountManager.UI
             _settings.LastJobId = _txtJobId.Text.Trim();
             _settings.LastFollowUsername = _txtFollowUser.Text.Trim();
             StorageService.SaveSettings(_settings);
+            AfkAutomationService.Shutdown();
             GameOptimizerService.Shutdown();
             MultiInstanceService.Shutdown();
         }
@@ -1136,7 +1251,10 @@ namespace RobloxAccountManager.UI
                 return;
 
             foreach (var acc in sel)
+            {
+                AfkAutomationService.UnregisterAccount(acc.UserId);
                 _accounts.Remove(acc);
+            }
             StorageService.SaveAccounts(_accounts, _masterPassword);
             RefreshAccountList();
         }
@@ -1338,6 +1456,7 @@ namespace RobloxAccountManager.UI
             }
 
             _isLaunching = true;
+            AfkAutomationService.IsBatchLaunching = true;
             _launchCts = new CancellationTokenSource();
             var ct = _launchCts.Token;
 
@@ -1397,6 +1516,7 @@ namespace RobloxAccountManager.UI
             catch (OperationCanceledException) { }
             finally
             {
+                AfkAutomationService.IsBatchLaunching = false;
                 _isLaunching = false;
                 _btnJoin.Text = L.T("main.btn_join");
                 _launchCts?.Dispose();

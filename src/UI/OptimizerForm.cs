@@ -37,6 +37,16 @@ namespace RobloxAccountManager.UI
         private readonly NumericUpDown _numInterval;
         private readonly ComboBox _cmbPriority;
         private readonly CheckBox _chkCompact;
+        private readonly CheckBox _chkMaxAlts;
+
+        private readonly Label _lblAfkStatus;
+        private readonly CheckBox _chkAntiAfk;
+        private readonly NumericUpDown _numAntiAfkMin;
+        private readonly ComboBox _cmbAntiAfkMode;
+        private readonly CheckBox _chkAutoRelaunch;
+        private readonly NumericUpDown _numRelaunchSec;
+        private readonly ModernButton _btnClearWatch;
+        private readonly CheckBox _chkRenameWindows;
 
         private readonly Font _sectionFont = new Font("Segoe UI", 9.5f, FontStyle.Bold);
 
@@ -51,24 +61,24 @@ namespace RobloxAccountManager.UI
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(536, 566);
+            ClientSize = new Size(536, 682);
             Font = new Font("Segoe UI", 9f);
 
             // --- CARD 1: PRESETS ---
-            var cardPresets = new ModernCardPanel { Location = new Point(12, 12), Size = new Size(512, 98) };
+            var cardPresets = new ModernCardPanel { Location = new Point(12, 10), Size = new Size(512, 90) };
             var lblPresetTitle = new Label
             {
                 Text = L.T("opt.grp_presets"),
-                Location = new Point(14, 10),
+                Location = new Point(14, 8),
                 AutoSize = true,
                 Font = _sectionFont,
                 UseMnemonic = false
             };
 
-            _btnPresetDefault = new ModernButton { Text = L.T("opt.preset_default"), Location = new Point(14, 36), Size = new Size(115, 30) };
-            _btnPresetBalanced = new ModernButton { Text = L.T("opt.preset_balanced"), Location = new Point(137, 36), Size = new Size(115, 30) };
-            _btnPresetLow = new ModernButton { Text = L.T("opt.preset_low"), Location = new Point(260, 36), Size = new Size(115, 30) };
-            _btnPresetUltra = new ModernButton { Text = L.T("opt.preset_ultra"), Location = new Point(383, 36), Size = new Size(115, 30) };
+            _btnPresetDefault = new ModernButton { Text = L.T("opt.preset_default"), Location = new Point(14, 33), Size = new Size(115, 28) };
+            _btnPresetBalanced = new ModernButton { Text = L.T("opt.preset_balanced"), Location = new Point(137, 33), Size = new Size(115, 28) };
+            _btnPresetLow = new ModernButton { Text = L.T("opt.preset_low"), Location = new Point(260, 33), Size = new Size(115, 28) };
+            _btnPresetUltra = new ModernButton { Text = L.T("opt.preset_ultra"), Location = new Point(383, 33), Size = new Size(115, 28) };
 
             _btnPresetDefault.Click += (s, e) => SelectPreset("Default");
             _btnPresetBalanced.Click += (s, e) => SelectPreset("Balanced");
@@ -77,10 +87,10 @@ namespace RobloxAccountManager.UI
 
             _lblPresetSummary = new Label
             {
-                Location = new Point(14, 72),
-                Size = new Size(484, 20),
+                Location = new Point(14, 66),
+                Size = new Size(484, 18),
                 Tag = "Muted",
-                Font = new Font("Segoe UI", 8.2f),
+                Font = new Font("Segoe UI", 8.1f),
                 AutoEllipsis = true,
                 UseMnemonic = false
             };
@@ -88,36 +98,36 @@ namespace RobloxAccountManager.UI
             Controls.Add(cardPresets);
 
             // --- CARD 2: GRAPHICS & FPS ---
-            var cardGfx = new ModernCardPanel { Location = new Point(12, 122), Size = new Size(512, 198) };
+            var cardGfx = new ModernCardPanel { Location = new Point(12, 108), Size = new Size(512, 192) };
             var lblGfxTitle = new Label
             {
                 Text = L.T("opt.grp_graphics"),
-                Location = new Point(14, 10),
+                Location = new Point(14, 9),
                 AutoSize = true,
                 Font = _sectionFont,
                 UseMnemonic = false
             };
 
-            _chkShadows = new CheckBox { Text = L.T("opt.chk_shadows"), Location = new Point(14, 38), AutoSize = true, UseMnemonic = false };
-            _chkPostFx = new CheckBox { Text = L.T("opt.chk_postfx"), Location = new Point(14, 64), AutoSize = true, UseMnemonic = false };
-            _chkGrass = new CheckBox { Text = L.T("opt.chk_grass"), Location = new Point(14, 90), AutoSize = true, UseMnemonic = false };
-            _chkTextures = new CheckBox { Text = L.T("opt.chk_textures"), Location = new Point(14, 116), AutoSize = true, UseMnemonic = false };
-            _chkDpi = new CheckBox { Text = L.T("opt.chk_dpi"), Location = new Point(14, 142), AutoSize = true, UseMnemonic = false };
-            _chkMute = new CheckBox { Text = L.T("opt.chk_mute"), Location = new Point(14, 168), AutoSize = true, UseMnemonic = false };
+            _chkShadows = new CheckBox { Text = L.T("opt.chk_shadows"), Location = new Point(14, 34), AutoSize = true, UseMnemonic = false };
+            _chkPostFx = new CheckBox { Text = L.T("opt.chk_postfx"), Location = new Point(14, 60), AutoSize = true, UseMnemonic = false };
+            _chkGrass = new CheckBox { Text = L.T("opt.chk_grass"), Location = new Point(14, 86), AutoSize = true, UseMnemonic = false };
+            _chkTextures = new CheckBox { Text = L.T("opt.chk_textures"), Location = new Point(14, 112), AutoSize = true, UseMnemonic = false };
+            _chkDpi = new CheckBox { Text = L.T("opt.chk_dpi"), Location = new Point(14, 138), AutoSize = true, UseMnemonic = false };
+            _chkMute = new CheckBox { Text = L.T("opt.chk_mute"), Location = new Point(14, 164), AutoSize = true, UseMnemonic = false };
 
-            var lblQuality = new Label { Text = L.T("opt.lbl_quality"), Location = new Point(304, 38), AutoSize = true, Tag = "Muted", Font = new Font("Segoe UI", 8.3f, FontStyle.Bold) };
-            _cmbQuality = new ComboBox { Location = new Point(304, 57), Size = new Size(192, 24), DropDownStyle = ComboBoxStyle.DropDownList };
+            var lblQuality = new Label { Text = L.T("opt.lbl_quality"), Location = new Point(304, 34), AutoSize = true, Tag = "Muted", Font = new Font("Segoe UI", 8.3f, FontStyle.Bold) };
+            _cmbQuality = new ComboBox { Location = new Point(304, 53), Size = new Size(192, 24), DropDownStyle = ComboBoxStyle.DropDownList };
             _cmbQuality.Items.Add(L.T("opt.quality_auto"));
             _cmbQuality.Items.Add(L.T("opt.quality_lowest"));
             for (int i = 2; i <= 9; i++) _cmbQuality.Items.Add(i.ToString());
             _cmbQuality.Items.Add(L.T("opt.quality_max"));
 
-            var lblRenderer = new Label { Text = L.T("opt.lbl_renderer"), Location = new Point(304, 90), AutoSize = true, Tag = "Muted", Font = new Font("Segoe UI", 8.3f, FontStyle.Bold) };
-            _cmbRenderer = new ComboBox { Location = new Point(304, 109), Size = new Size(192, 24), DropDownStyle = ComboBoxStyle.DropDownList };
+            var lblRenderer = new Label { Text = L.T("opt.lbl_renderer"), Location = new Point(304, 86), AutoSize = true, Tag = "Muted", Font = new Font("Segoe UI", 8.3f, FontStyle.Bold) };
+            _cmbRenderer = new ComboBox { Location = new Point(304, 105), Size = new Size(192, 24), DropDownStyle = ComboBoxStyle.DropDownList };
             _cmbRenderer.Items.AddRange(new object[] { L.T("opt.renderer_auto"), "Direct3D 11", "Vulkan", "OpenGL" });
 
-            _chkFps = new CheckBox { Text = L.T("opt.chk_fps"), Location = new Point(304, 143), AutoSize = true, UseMnemonic = false };
-            _numFps = new NumericUpDown { Location = new Point(416, 140), Size = new Size(80, 24), Minimum = 5, Maximum = 999, Value = 120 };
+            _chkFps = new CheckBox { Text = L.T("opt.chk_fps"), Location = new Point(304, 138), AutoSize = true, UseMnemonic = false };
+            _numFps = new NumericUpDown { Location = new Point(416, 135), Size = new Size(80, 24), Minimum = 5, Maximum = 999, Value = 120 };
 
             // Quick FPS chips: 15, 30, 60, 120
             int[] presets = { 15, 30, 60, 120 };
@@ -127,7 +137,7 @@ namespace RobloxAccountManager.UI
                 var chip = new ModernButton
                 {
                     Text = val.ToString(),
-                    Location = new Point(304 + i * 49, 168),
+                    Location = new Point(304 + i * 49, 163),
                     Size = new Size(44, 22),
                     CornerRadius = 5,
                     Font = new Font("Segoe UI", 8f, FontStyle.Bold),
@@ -145,18 +155,18 @@ namespace RobloxAccountManager.UI
             Controls.Add(cardGfx);
 
             // --- CARD 3: RAM & CPU AFK OPTIMIZER ---
-            var cardRam = new ModernCardPanel { Location = new Point(12, 332), Size = new Size(512, 178) };
+            var cardRam = new ModernCardPanel { Location = new Point(12, 308), Size = new Size(512, 190) };
             var lblRamTitle = new Label
             {
                 Text = L.T("opt.grp_ram"),
-                Location = new Point(14, 10),
+                Location = new Point(14, 9),
                 AutoSize = true,
                 Font = _sectionFont,
                 UseMnemonic = false
             };
             _lblRamBadge = new Label
             {
-                Location = new Point(290, 12),
+                Location = new Point(290, 10),
                 Size = new Size(206, 20),
                 TextAlign = ContentAlignment.MiddleRight,
                 Tag = "KeepFore",
@@ -164,21 +174,22 @@ namespace RobloxAccountManager.UI
                 Font = new Font("Segoe UI", 8.5f, FontStyle.Bold)
             };
 
-            _chkAutoTrim = new CheckBox { Text = L.T("opt.chk_autotrim"), Location = new Point(14, 40), AutoSize = true, UseMnemonic = false };
-            var lblInterval = new Label { Text = L.T("opt.lbl_interval"), Location = new Point(304, 42), AutoSize = true, Tag = "Muted" };
-            _numInterval = new NumericUpDown { Location = new Point(422, 39), Size = new Size(74, 24), Minimum = 15, Maximum = 600, Value = 60 };
+            _chkAutoTrim = new CheckBox { Text = L.T("opt.chk_autotrim"), Location = new Point(14, 36), AutoSize = true, UseMnemonic = false };
+            var lblInterval = new Label { Text = L.T("opt.lbl_interval"), Location = new Point(304, 38), AutoSize = true, Tag = "Muted" };
+            _numInterval = new NumericUpDown { Location = new Point(422, 35), Size = new Size(74, 24), Minimum = 15, Maximum = 600, Value = 60 };
 
-            var lblPriority = new Label { Text = L.T("opt.lbl_priority"), Location = new Point(14, 72), AutoSize = true };
-            _cmbPriority = new ComboBox { Location = new Point(182, 68), Size = new Size(216, 24), DropDownStyle = ComboBoxStyle.DropDownList };
+            var lblPriority = new Label { Text = L.T("opt.lbl_priority"), Location = new Point(14, 67), AutoSize = true };
+            _cmbPriority = new ComboBox { Location = new Point(182, 63), Size = new Size(216, 24), DropDownStyle = ComboBoxStyle.DropDownList };
             _cmbPriority.Items.AddRange(new object[] { L.T("opt.prio_normal"), L.T("opt.prio_below"), L.T("opt.prio_idle") });
 
-            _chkCompact = new CheckBox { Text = L.T("opt.chk_compact"), Location = new Point(14, 102), AutoSize = true, UseMnemonic = false };
+            _chkCompact = new CheckBox { Text = L.T("opt.chk_compact"), Location = new Point(14, 95), AutoSize = true, UseMnemonic = false };
+            _chkMaxAlts = new CheckBox { Text = L.T("opt.chk_max_alts"), Location = new Point(14, 120), AutoSize = true, UseMnemonic = false };
 
             var btnTrimNow = new ModernButton
             {
                 Text = L.T("opt.btn_trim_now"),
-                Location = new Point(14, 134),
-                Size = new Size(154, 32),
+                Location = new Point(14, 150),
+                Size = new Size(154, 30),
                 Variant = ButtonVariant.SecondaryCyan,
                 Font = new Font("Segoe UI", 8.8f, FontStyle.Bold)
             };
@@ -195,8 +206,8 @@ namespace RobloxAccountManager.UI
             var btnAfkGrid = new ModernButton
             {
                 Text = L.T("opt.btn_afk_grid"),
-                Location = new Point(179, 134),
-                Size = new Size(154, 32),
+                Location = new Point(179, 150),
+                Size = new Size(154, 30),
                 Variant = ButtonVariant.Neutral
             };
             btnAfkGrid.Click += (s, e) =>
@@ -208,8 +219,8 @@ namespace RobloxAccountManager.UI
             var btnCleanCache = new ModernButton
             {
                 Text = L.T("opt.btn_clean_cache"),
-                Location = new Point(344, 134),
-                Size = new Size(154, 32),
+                Location = new Point(344, 150),
+                Size = new Size(154, 30),
                 Variant = ButtonVariant.Neutral
             };
             btnCleanCache.Click += (s, e) =>
@@ -221,16 +232,99 @@ namespace RobloxAccountManager.UI
             cardRam.Controls.AddRange(new Control[]
             {
                 lblRamTitle, _lblRamBadge, _chkAutoTrim, lblInterval, _numInterval,
-                lblPriority, _cmbPriority, _chkCompact,
+                lblPriority, _cmbPriority, _chkCompact, _chkMaxAlts,
                 btnTrimNow, btnAfkGrid, btnCleanCache
             });
             Controls.Add(cardRam);
+
+            // --- CARD 4: AFK AUTOMATION (v1.1.0) ---
+            var cardAfk = new ModernCardPanel { Location = new Point(12, 506), Size = new Size(512, 124) };
+            var lblAfkTitle = new Label
+            {
+                Text = L.T("opt.grp_afk_auto"),
+                Location = new Point(14, 9),
+                AutoSize = true,
+                Font = _sectionFont,
+                UseMnemonic = false
+            };
+            _lblAfkStatus = new Label
+            {
+                Location = new Point(310, 10),
+                Size = new Size(188, 19),
+                TextAlign = ContentAlignment.MiddleRight,
+                Tag = "KeepFore",
+                ForeColor = ThemeManager.AccentSecondary,
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold)
+            };
+
+            _chkAntiAfk = new CheckBox { Text = L.T("opt.chk_anti_afk"), Location = new Point(14, 38), AutoSize = true, UseMnemonic = false };
+            _numAntiAfkMin = new NumericUpDown { Location = new Point(168, 35), Size = new Size(54, 24), Minimum = 1, Maximum = 19, Value = 12 };
+            _cmbAntiAfkMode = new ComboBox { Location = new Point(230, 35), Size = new Size(174, 24), DropDownStyle = ComboBoxStyle.DropDownList };
+            _cmbAntiAfkMode.Items.AddRange(new object[]
+            {
+                L.T("opt.afk_mode_nudge"),
+                L.T("opt.afk_mode_jump"),
+                L.T("opt.afk_mode_zoom")
+            });
+            var btnTestAntiAfk = new ModernButton
+            {
+                Text = L.T("opt.btn_test_afk"),
+                Location = new Point(412, 34),
+                Size = new Size(86, 26),
+                Variant = ButtonVariant.SecondaryCyan,
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold)
+            };
+            btnTestAntiAfk.Click += async (s, e) =>
+            {
+                btnTestAntiAfk.Enabled = false;
+                try
+                {
+                    var probe = new AppSettings { AntiAfkMode = IndexToAntiAfkMode(_cmbAntiAfkMode.SelectedIndex) };
+                    int pulsed = await AfkAutomationService.PulseAntiAfkAsync(probe, includeForeground: false);
+                    RefreshRamBadge();
+                    MessageBox.Show(
+                        pulsed > 0 ? L.F("opt.msg_afk_tested_fmt", pulsed) : L.T("opt.msg_afk_none"),
+                        L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                finally
+                {
+                    if (!IsDisposed) btnTestAntiAfk.Enabled = true;
+                }
+            };
+
+            _chkAutoRelaunch = new CheckBox { Text = L.T("opt.chk_auto_relaunch"), Location = new Point(14, 70), AutoSize = true, UseMnemonic = false };
+            _numRelaunchSec = new NumericUpDown { Location = new Point(278, 67), Size = new Size(60, 24), Minimum = 10, Maximum = 300, Value = 25 };
+            _btnClearWatch = new ModernButton
+            {
+                Text = L.F("opt.btn_clear_watch_fmt", AfkAutomationService.TrackedSessionCount),
+                Location = new Point(348, 66),
+                Size = new Size(150, 26),
+                Variant = ButtonVariant.Neutral,
+                Font = new Font("Segoe UI", 8.1f)
+            };
+            _btnClearWatch.Click += (s, e) =>
+            {
+                AfkAutomationService.ClearTrackedSessions();
+                RefreshRamBadge();
+                MessageBox.Show(L.T("multi.watch_cleared"), L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+
+            _chkRenameWindows = new CheckBox { Text = L.T("opt.chk_rename_win"), Location = new Point(14, 97), AutoSize = true, UseMnemonic = false };
+
+            cardAfk.Controls.AddRange(new Control[]
+            {
+                lblAfkTitle, _lblAfkStatus,
+                _chkAntiAfk, _numAntiAfkMin, _cmbAntiAfkMode, btnTestAntiAfk,
+                _chkAutoRelaunch, _numRelaunchSec, _btnClearWatch,
+                _chkRenameWindows
+            });
+            Controls.Add(cardAfk);
 
             // --- FOOTER BUTTONS ---
             var btnRestore = new ModernButton
             {
                 Text = L.T("opt.btn_restore"),
-                Location = new Point(12, 522),
+                Location = new Point(12, 640),
                 Size = new Size(134, 32),
                 Variant = ButtonVariant.Danger
             };
@@ -241,6 +335,7 @@ namespace RobloxAccountManager.UI
                     GameOptimizerService.RestoreRobloxDefaults(_settings);
                     StorageService.SaveSettings(_settings);
                     LoadFromSettings(_settings);
+                    AfkAutomationService.UpdateSettings(_settings);
                     _onApplied?.Invoke();
                     MessageBox.Show(L.T("opt.msg_restore_done"), L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
@@ -249,7 +344,7 @@ namespace RobloxAccountManager.UI
             var btnApply = new ModernButton
             {
                 Text = L.T("opt.btn_apply"),
-                Location = new Point(292, 522),
+                Location = new Point(292, 640),
                 Size = new Size(138, 32),
                 Variant = ButtonVariant.PrimaryGradient,
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold)
@@ -260,7 +355,13 @@ namespace RobloxAccountManager.UI
                 StorageService.SaveSettings(_settings);
                 GameOptimizerService.ApplyClientOptimizations(_settings);
                 GameOptimizerService.UpdateSettings(_settings);
-                GameOptimizerService.ApplyCpuPriorityToRunningTabs(_settings.CpuPriorityMode);
+                AfkAutomationService.UpdateSettings(_settings);
+                if (_settings.EnableMaxAlts)
+                    GameOptimizerService.ApplyMaxAltsTick(_settings);
+                else
+                    GameOptimizerService.ResetEfficiencyModeAll(_settings.CpuPriorityMode);
+                if (_settings.RenameWindowsToAccount)
+                    AfkAutomationService.RefreshWindowTitlesNow(_settings);
                 _onApplied?.Invoke();
                 MessageBox.Show(L.T("opt.msg_apply_done"), L.T("opt.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 DialogResult = DialogResult.OK;
@@ -270,7 +371,7 @@ namespace RobloxAccountManager.UI
             var btnClose = new ModernButton
             {
                 Text = L.T("common.close"),
-                Location = new Point(438, 522),
+                Location = new Point(438, 640),
                 Size = new Size(86, 32),
                 DialogResult = DialogResult.Cancel,
                 Variant = ButtonVariant.Neutral
@@ -301,6 +402,7 @@ namespace RobloxAccountManager.UI
             _numInterval.ValueChanged += markCustom;
             _cmbPriority.SelectedIndexChanged += markCustom;
             _chkCompact.CheckedChanged += markCustom;
+            _chkMaxAlts.CheckedChanged += markCustom;
 
             _memTimer = new System.Windows.Forms.Timer { Interval = 2000, Enabled = true };
             _memTimer.Tick += (s, e) => RefreshRamBadge();
@@ -310,6 +412,7 @@ namespace RobloxAccountManager.UI
             {
                 ThemeManager.ApplyTheme(this);
                 _lblRamBadge.ForeColor = ThemeManager.AccentSecondary;
+                _lblAfkStatus.ForeColor = ThemeManager.AccentSecondary;
                 RefreshPresetButtons();
                 RefreshRamBadge();
             };
@@ -327,9 +430,20 @@ namespace RobloxAccountManager.UI
 
         private void SelectPreset(string preset)
         {
-            var temp = new AppSettings { RendererMode = _settings.RendererMode };
+            var temp = new AppSettings
+            {
+                RendererMode = _settings.RendererMode,
+                EnableAntiAfk = _chkAntiAfk.Checked,
+                AntiAfkIntervalMinutes = (int)_numAntiAfkMin.Value,
+                AntiAfkMode = IndexToAntiAfkMode(_cmbAntiAfkMode.SelectedIndex),
+                EnableAutoRelaunch = _chkAutoRelaunch.Checked,
+                AutoRelaunchCheckSeconds = (int)_numRelaunchSec.Value,
+                RenameWindowsToAccount = _chkRenameWindows.Checked
+            };
             GameOptimizerService.ApplyPresetToSettings(temp, preset);
             temp.RendererMode = preset == "Default" ? "Auto" : GetSelectedRendererCode();
+            if (string.Equals(preset, "UltraAfk", StringComparison.OrdinalIgnoreCase))
+                temp.EnableAntiAfk = true;
             LoadFromSettings(temp);
         }
 
@@ -356,6 +470,14 @@ namespace RobloxAccountManager.UI
                 _numInterval.Value = Math.Max(15, Math.Min(600, s.RamTrimIntervalSeconds));
                 _cmbPriority.SelectedIndex = PriorityToIndex(s.CpuPriorityMode);
                 _chkCompact.Checked = s.CompactAfkWindow;
+                _chkMaxAlts.Checked = s.EnableMaxAlts;
+
+                _chkAntiAfk.Checked = s.EnableAntiAfk;
+                _numAntiAfkMin.Value = Math.Max(1, Math.Min(19, s.AntiAfkIntervalMinutes));
+                _cmbAntiAfkMode.SelectedIndex = AntiAfkModeToIndex(s.AntiAfkMode);
+                _chkAutoRelaunch.Checked = s.EnableAutoRelaunch;
+                _numRelaunchSec.Value = Math.Max(10, Math.Min(300, s.AutoRelaunchCheckSeconds));
+                _chkRenameWindows.Checked = s.RenameWindowsToAccount;
             }
             finally
             {
@@ -382,6 +504,14 @@ namespace RobloxAccountManager.UI
             s.RamTrimIntervalSeconds = (int)_numInterval.Value;
             s.CpuPriorityMode = IndexToPriority(_cmbPriority.SelectedIndex);
             s.CompactAfkWindow = _chkCompact.Checked;
+            s.EnableMaxAlts = _chkMaxAlts.Checked;
+
+            s.EnableAntiAfk = _chkAntiAfk.Checked;
+            s.AntiAfkIntervalMinutes = (int)_numAntiAfkMin.Value;
+            s.AntiAfkMode = IndexToAntiAfkMode(_cmbAntiAfkMode.SelectedIndex);
+            s.EnableAutoRelaunch = _chkAutoRelaunch.Checked;
+            s.AutoRelaunchCheckSeconds = (int)_numRelaunchSec.Value;
+            s.RenameWindowsToAccount = _chkRenameWindows.Checked;
         }
 
         private void RefreshPresetButtons()
@@ -405,6 +535,26 @@ namespace RobloxAccountManager.UI
         {
             var (count, mb) = GameOptimizerService.GetRobloxMemoryStats();
             _lblRamBadge.Text = L.F("opt.ram_badge_fmt", count, mb);
+            int watched = AfkAutomationService.TrackedSessionCount;
+            _lblAfkStatus.Text = L.F("opt.afk_status_fmt", watched, AfkAutomationService.TotalAntiAfkPulses);
+            _btnClearWatch.Text = L.F("opt.btn_clear_watch_fmt", watched);
+        }
+
+        private int AntiAfkModeToIndex(string mode)
+        {
+            if (string.Equals(mode, "SpaceJump", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (string.Equals(mode, "CameraZoom", StringComparison.OrdinalIgnoreCase)) return 2;
+            return 0;
+        }
+
+        private string IndexToAntiAfkMode(int idx)
+        {
+            return idx switch
+            {
+                1 => "SpaceJump",
+                2 => "CameraZoom",
+                _ => "MouseNudge"
+            };
         }
 
         private int RendererToIndex(string mode)

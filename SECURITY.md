@@ -15,6 +15,7 @@ The application **only** connects directly to official Roblox HTTPS endpoints:
 - `https://presence.roblox.com` — refresh Online / In Game status
 - `https://economy.roblox.com` — optional Robux balance check
 - `https://assetgame.roblox.com` — official `PlaceLauncher.ashx` game launch parameter
+- `https://api.github.com/repos/taipham61/Roblox-Multi-Tab/releases/latest` — optional notify-only update check (never downloads or executes binaries)
 
 ## Local Data Encryption
 - Account tokens are stored **only locally** in `accounts.dat` next to the executable (never uploaded anywhere).

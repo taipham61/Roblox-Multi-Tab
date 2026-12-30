@@ -16,9 +16,21 @@ namespace RobloxAccountManager.Services
     public static class GameOptimizerService
     {
         private const uint PROCESS_SET_QUOTA = 0x0100;
+        private const uint PROCESS_SET_INFORMATION = 0x0200;
         private const uint PROCESS_QUERY_INFORMATION = 0x0400;
         private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+        private const int ProcessPowerThrottling = 4;
+        private const uint PROCESS_POWER_THROTTLING_CURRENT_VERSION = 1;
+        private const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1;
         private const int SW_RESTORE = 9;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_POWER_THROTTLING_STATE
+        {
+            public uint Version;
+            public uint ControlMask;
+            public uint StateMask;
+        }
 
         [DllImport("psapi.dll", SetLastError = true)]
         private static extern bool EmptyWorkingSet(IntPtr hProcess);
@@ -28,6 +40,15 @@ namespace RobloxAccountManager.Services
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool CloseHandle(IntPtr hObject);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetProcessInformation(IntPtr hProcess, int processInformationClass, ref PROCESS_POWER_THROTTLING_STATE processInformation, int processInformationSize);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
         [DllImport("user32.dll")]
         private static extern bool IsIconic(IntPtr hWnd);
@@ -42,6 +63,7 @@ namespace RobloxAccountManager.Services
         private static AppSettings _settings;
         private static System.Timers.Timer _timer;
         private static DateTime _lastTrimUtc = DateTime.MinValue;
+        private static bool _wasMaxAltsActive;
 
         public static void Initialize(AppSettings settings)
         {
@@ -50,7 +72,7 @@ namespace RobloxAccountManager.Services
                 _settings = settings ?? new AppSettings();
                 if (_timer == null)
                 {
-                    _timer = new System.Timers.Timer(15000) { AutoReset = true };
+                    _timer = new System.Timers.Timer(2500) { AutoReset = true };
                     _timer.Elapsed += (s, e) => BackgroundTick();
                 }
                 _timer.Enabled = true;
@@ -85,19 +107,124 @@ namespace RobloxAccountManager.Services
             lock (SyncLock) s = _settings;
             if (s == null) return;
 
-            if (!string.Equals(s.CpuPriorityMode, "Normal", StringComparison.OrdinalIgnoreCase))
+            Process[] robloxProcs = Process.GetProcessesByName("RobloxPlayerBeta");
+            if (robloxProcs.Length == 0)
+                return;
+
+            try
             {
-                ApplyCpuPriorityToRunningTabs(s.CpuPriorityMode);
+                if (s.EnableMaxAlts)
+                {
+                    _wasMaxAltsActive = true;
+                    ApplyMaxAltsTick(s);
+                }
+                else
+                {
+                    if (_wasMaxAltsActive)
+                    {
+                        _wasMaxAltsActive = false;
+                        ResetEfficiencyModeAll(s.CpuPriorityMode);
+                    }
+                    else if (!string.Equals(s.CpuPriorityMode, "Normal", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ApplyCpuPriorityToRunningTabs(s.CpuPriorityMode);
+                    }
+                }
+
+                if (s.AutoTrimRam)
+                {
+                    int intervalSec = Math.Max(15, Math.Min(s.RamTrimIntervalSeconds, 600));
+                    if ((DateTime.UtcNow - _lastTrimUtc).TotalSeconds >= intervalSec)
+                    {
+                        _lastTrimUtc = DateTime.UtcNow;
+                        int skipPid = s.EnableMaxAlts ? GetForegroundRobloxPid() : 0;
+                        TrimRobloxRamNow(skipPid);
+                    }
+                }
+            }
+            finally
+            {
+                foreach (var p in robloxProcs) p.Dispose();
+            }
+        }
+
+        private static int GetForegroundRobloxPid()
+        {
+            IntPtr fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero) return 0;
+            GetWindowThreadProcessId(fg, out uint pid);
+            return (int)pid;
+        }
+
+        public static bool SetProcessEfficiencyMode(int pid, bool enable)
+        {
+            IntPtr hProc = OpenProcess(PROCESS_SET_INFORMATION, false, (uint)pid);
+            if (hProc == IntPtr.Zero)
+                return false;
+
+            try
+            {
+                var state = new PROCESS_POWER_THROTTLING_STATE
+                {
+                    Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+                    ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+                    StateMask = enable ? PROCESS_POWER_THROTTLING_EXECUTION_SPEED : 0u
+                };
+                return SetProcessInformation(hProc, ProcessPowerThrottling, ref state, Marshal.SizeOf(typeof(PROCESS_POWER_THROTTLING_STATE)));
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                CloseHandle(hProc);
+            }
+        }
+
+        public static int ApplyMaxAltsTick(AppSettings s)
+        {
+            if (s == null || !s.EnableMaxAlts) return 0;
+            int fgPid = GetForegroundRobloxPid();
+            int throttled = 0;
+
+            foreach (Process proc in Process.GetProcessesByName("RobloxPlayerBeta"))
+            {
+                try
+                {
+                    bool isForeground = fgPid > 0 && proc.Id == fgPid;
+                    ProcessPriorityClass target = isForeground ? ProcessPriorityClass.Normal : ProcessPriorityClass.Idle;
+                    if (proc.PriorityClass != target)
+                        proc.PriorityClass = target;
+
+                    SetProcessEfficiencyMode(proc.Id, !isForeground);
+                    if (!isForeground) throttled++;
+                }
+                catch { }
+                finally { proc.Dispose(); }
             }
 
-            if (s.AutoTrimRam)
+            return throttled;
+        }
+
+        public static void ResetEfficiencyModeAll(string fallbackPriorityMode = "Normal")
+        {
+            ProcessPriorityClass target = ProcessPriorityClass.Normal;
+            if (string.Equals(fallbackPriorityMode, "BelowNormal", StringComparison.OrdinalIgnoreCase))
+                target = ProcessPriorityClass.BelowNormal;
+            else if (string.Equals(fallbackPriorityMode, "Idle", StringComparison.OrdinalIgnoreCase))
+                target = ProcessPriorityClass.Idle;
+
+            foreach (Process proc in Process.GetProcessesByName("RobloxPlayerBeta"))
             {
-                int intervalSec = Math.Max(15, Math.Min(s.RamTrimIntervalSeconds, 600));
-                if ((DateTime.UtcNow - _lastTrimUtc).TotalSeconds >= intervalSec)
+                try
                 {
-                    _lastTrimUtc = DateTime.UtcNow;
-                    TrimRobloxRamNow();
+                    if (proc.PriorityClass != target)
+                        proc.PriorityClass = target;
+                    SetProcessEfficiencyMode(proc.Id, false);
                 }
+                catch { }
+                finally { proc.Dispose(); }
             }
         }
 
@@ -120,6 +247,7 @@ namespace RobloxAccountManager.Services
                 s.RamTrimIntervalSeconds = 90;
                 s.CpuPriorityMode = "Normal";
                 s.CompactAfkWindow = false;
+                s.EnableMaxAlts = false;
                 s.UnlockFps = true;
                 s.MaxFps = 60;
             }
@@ -136,6 +264,7 @@ namespace RobloxAccountManager.Services
                 s.RamTrimIntervalSeconds = 60;
                 s.CpuPriorityMode = "BelowNormal";
                 s.CompactAfkWindow = false;
+                s.EnableMaxAlts = true;
                 s.UnlockFps = true;
                 s.MaxFps = 30;
             }
@@ -152,6 +281,7 @@ namespace RobloxAccountManager.Services
                 s.RamTrimIntervalSeconds = 45;
                 s.CpuPriorityMode = "BelowNormal";
                 s.CompactAfkWindow = true;
+                s.EnableMaxAlts = true;
                 s.UnlockFps = true;
                 s.MaxFps = 15;
             }
@@ -170,6 +300,7 @@ namespace RobloxAccountManager.Services
                 s.RamTrimIntervalSeconds = 60;
                 s.CpuPriorityMode = "Normal";
                 s.CompactAfkWindow = false;
+                s.EnableMaxAlts = false;
                 s.UnlockFps = false;
                 s.MaxFps = 120;
             }
@@ -584,7 +715,8 @@ namespace RobloxAccountManager.Services
             }
             catch { }
 
-            ApplyCpuPriorityToRunningTabs("Normal");
+            s.EnableMaxAlts = false;
+            ResetEfficiencyModeAll("Normal");
         }
 
         public static (int count, double totalMb) GetRobloxMemoryStats()
@@ -626,7 +758,7 @@ namespace RobloxAccountManager.Services
             }
         }
 
-        public static (int count, double mbBefore, double mbAfter, double mbFreed) TrimRobloxRamNow()
+        public static (int count, double mbBefore, double mbAfter, double mbFreed) TrimRobloxRamNow(int skipPid = 0)
         {
             int count = 0;
             long bytesBefore = 0;
@@ -636,6 +768,8 @@ namespace RobloxAccountManager.Services
             {
                 try
                 {
+                    if (skipPid > 0 && proc.Id == skipPid)
+                        continue;
                     count++;
                     bytesBefore += proc.WorkingSet64;
                     TrimProcessRam(proc.Id);

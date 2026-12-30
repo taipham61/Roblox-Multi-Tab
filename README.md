@@ -31,10 +31,16 @@
   - Graphics controls (Shadows, Post-FX, Grass & Wind, Lowest Textures, DPI Scaling, Quality `1–10`, Renderer `D3D11`/`Vulkan`/`OpenGL`, Mute AFK Audio) with automatic snapshot & restore when unchecked.
   - Live **RAM Trimmer (`EmptyWorkingSet`)** manual/auto interval, **CPU Priority** (`Normal`/`Below Normal`/`Idle`), and safe temp/log/download **Cache Cleaner**.
 - **Account Management & Smart Launching**
-  - Strictly uses **Global Roblox** (never `RobloxPCVNG`) for Roblox App login & `Direct Join`.
+  - **Roblox Version / Client Selector** in Settings (`Auto Global`, `Bloxstrap`, `Fishstrap`, `VNG`, or custom `RobloxPlayerBeta.exe`).
+  - Strictly uses **Global Roblox** (never `RobloxPCVNG`) by default for Roblox App login & `Direct Join`.
   - Sign in via **Roblox App**, 1-Click session import, or bulk paste / drag-and-drop **`.ROBLOSECURITY` cookies**.
   - Join via **Place ID**, **Job ID**, **VIP Server Link**, **Server List**, random server shuffle, or **Follow Player**.
   - Groups, aliases, notes, search filter, hide usernames toggle, live status dots, and Robux balance check.
+- **AFK Automation & Max Alts (`v1.1.0`)**
+  - **Max Alts Mode (`EcoQoS`)** automatically throttles background Roblox tabs to Windows Efficiency Mode + `Idle` CPU while keeping your active foreground tab at `Normal`.
+  - **Smart Anti-AFK** (`Mouse Nudge`, `Space Jump`, or `Camera Zoom I/O`) keeps background windows alive without interrupting gameplay.
+  - **Auto-Relaunch Watcher** with 55s grace period, updater detection, and **Crash Breaker** cooldown to recover crashed tabs safely.
+  - **Window Title Labeling** (`[Alias/Username] - Roblox`, respecting `Hide Usernames`) and notify-only **GitHub Release Update Checker**.
 - **Modern Logo-Matched UI & Bilingual Support**
   - Dark slate theme with Coral → Orange & Electric Cyan accents + **Classic Light** preset.
   - Default **English** with live **English / Tiếng Việt** switching in **Settings** (no restart required).

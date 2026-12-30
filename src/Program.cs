@@ -74,6 +74,7 @@ namespace RobloxAccountManager
             }
             finally
             {
+                AfkAutomationService.Shutdown();
                 GameOptimizerService.Shutdown();
                 MultiInstanceService.Shutdown();
                 try { AppMutex?.ReleaseMutex(); } catch { }

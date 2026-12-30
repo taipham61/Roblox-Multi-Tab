@@ -25,6 +25,15 @@ namespace RobloxAccountManager.Models
         public int RamTrimIntervalSeconds { get; set; } = 60;
         public string CpuPriorityMode { get; set; } = "Normal";
         public bool CompactAfkWindow { get; set; } = false;
+        public bool EnableMaxAlts { get; set; } = false;
+        public bool RenameWindowsToAccount { get; set; } = true;
+        public bool EnableAntiAfk { get; set; } = false;
+        public int AntiAfkIntervalMinutes { get; set; } = 12;
+        public string AntiAfkMode { get; set; } = "MouseNudge";
+        public bool EnableAutoRelaunch { get; set; } = false;
+        public int AutoRelaunchCheckSeconds { get; set; } = 25;
+        public int CrashBreakerMaxRetries { get; set; } = 3;
+        public bool CheckUpdatesOnStartup { get; set; } = true;
         public bool XmlFpsApplied { get; set; } = false;
         public int XmlOriginalFps { get; set; } = 60;
         public bool XmlQualityApplied { get; set; } = false;

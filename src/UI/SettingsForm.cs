@@ -46,6 +46,7 @@ namespace RobloxAccountManager.UI
         private readonly CheckBox _chkDirectJoin;
         private readonly CheckBox _chkAutoCloseSame;
         private readonly CheckBox _chkLockCookies;
+        private readonly CheckBox _chkRenameWindows;
         private readonly Label _lblDelay;
         private readonly NumericUpDown _numDelay;
 
@@ -57,6 +58,10 @@ namespace RobloxAccountManager.UI
         private readonly Label _lblSecTitle;
         private readonly Label _lblSecurityStatus;
         private readonly ModernButton _btnSec;
+
+        private readonly Label _lblUpdatesTitle;
+        private readonly CheckBox _chkCheckUpdates;
+        private readonly ModernButton _btnCheckUpdates;
 
         private readonly ModernButton _btnSave;
         private readonly ModernButton _btnCancel;
@@ -84,16 +89,16 @@ namespace RobloxAccountManager.UI
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(460, 610);
+            ClientSize = new Size(460, 674);
             Font = new Font("Segoe UI", 9f);
 
             // Card 1: Language (top & prominent)
-            var cardLang = new ModernCardPanel { Location = new Point(12, 12), Size = new Size(436, 90) };
-            _lblLangTitle = new Label { Location = new Point(14, 10), AutoSize = true, Font = _sectionFont };
-            _lblLang = new Label { Location = new Point(14, 38), AutoSize = true };
+            var cardLang = new ModernCardPanel { Location = new Point(12, 10), Size = new Size(436, 86) };
+            _lblLangTitle = new Label { Location = new Point(14, 9), AutoSize = true, Font = _sectionFont };
+            _lblLang = new Label { Location = new Point(14, 35), AutoSize = true };
             _cmbLanguage = new ComboBox
             {
-                Location = new Point(185, 34),
+                Location = new Point(185, 32),
                 Size = new Size(236, 26),
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
@@ -112,16 +117,16 @@ namespace RobloxAccountManager.UI
                 ApplyLanguage();
                 _onLanguageChanged?.Invoke();
             };
-            _lblLangHint = new Label { Location = new Point(14, 65), AutoSize = true, Tag = "Muted", Font = new Font("Segoe UI", 8.2f) };
+            _lblLangHint = new Label { Location = new Point(14, 62), AutoSize = true, Tag = "Muted", Font = new Font("Segoe UI", 8.2f) };
             cardLang.Controls.AddRange(new Control[] { _lblLangTitle, _lblLang, _cmbLanguage, _lblLangHint });
             Controls.Add(cardLang);
 
             // Card 2: Roblox Version / Client Selector
-            var cardVersion = new ModernCardPanel { Location = new Point(12, 114), Size = new Size(436, 96) };
-            _lblVerTitle = new Label { Location = new Point(14, 10), AutoSize = true, Font = _sectionFont, UseMnemonic = false };
+            var cardVersion = new ModernCardPanel { Location = new Point(12, 104), Size = new Size(436, 94) };
+            _lblVerTitle = new Label { Location = new Point(14, 9), AutoSize = true, Font = _sectionFont, UseMnemonic = false };
             _cmbVersion = new ComboBox
             {
-                Location = new Point(14, 36),
+                Location = new Point(14, 34),
                 Size = new Size(298, 26),
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
@@ -137,7 +142,7 @@ namespace RobloxAccountManager.UI
             };
             _btnBrowseExe = new ModernButton
             {
-                Location = new Point(318, 34),
+                Location = new Point(318, 32),
                 Size = new Size(70, 26),
                 Variant = ButtonVariant.SecondaryCyan,
                 Font = new Font("Segoe UI", 8.1f, FontStyle.Bold)
@@ -147,7 +152,7 @@ namespace RobloxAccountManager.UI
             _btnRefreshVer = new ModernButton
             {
                 Text = "↻",
-                Location = new Point(394, 34),
+                Location = new Point(394, 32),
                 Size = new Size(28, 26),
                 Variant = ButtonVariant.Neutral,
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
@@ -156,7 +161,7 @@ namespace RobloxAccountManager.UI
 
             _lblVersionPath = new Label
             {
-                Location = new Point(14, 67),
+                Location = new Point(14, 65),
                 Size = new Size(408, 20),
                 AutoEllipsis = true,
                 Tag = "KeepFore",
@@ -166,31 +171,32 @@ namespace RobloxAccountManager.UI
             Controls.Add(cardVersion);
 
             // Card 3: Multi-Instance & Launch
-            var cardMulti = new ModernCardPanel { Location = new Point(12, 222), Size = new Size(436, 178) };
-            _lblMultiTitle = new Label { Location = new Point(14, 10), AutoSize = true, Font = _sectionFont, UseMnemonic = false };
+            var cardMulti = new ModernCardPanel { Location = new Point(12, 206), Size = new Size(436, 198) };
+            _lblMultiTitle = new Label { Location = new Point(14, 9), AutoSize = true, Font = _sectionFont, UseMnemonic = false };
             _chkMultiRoblox = new CheckBox { Location = new Point(14, 36), AutoSize = true, Checked = settings.EnableMultiRoblox };
             _chkDirectJoin = new CheckBox { Location = new Point(14, 62), AutoSize = true, Checked = settings.DirectJoin };
             _chkAutoCloseSame = new CheckBox { Location = new Point(14, 88), AutoSize = true, Checked = settings.AutoCloseSameAccount };
             _chkLockCookies = new CheckBox { Location = new Point(14, 114), AutoSize = true, Checked = settings.LockCookiesFile };
-            _lblDelay = new Label { Location = new Point(14, 144), AutoSize = true };
+            _chkRenameWindows = new CheckBox { Location = new Point(14, 140), AutoSize = true, Checked = settings.RenameWindowsToAccount, UseMnemonic = false };
+            _lblDelay = new Label { Location = new Point(14, 169), AutoSize = true };
             _numDelay = new NumericUpDown
             {
-                Location = new Point(250, 141),
+                Location = new Point(250, 166),
                 Size = new Size(72, 24),
                 Minimum = 1,
                 Maximum = 60,
                 Value = Math.Max(1, Math.Min(60, settings.LaunchDelaySeconds))
             };
-            cardMulti.Controls.AddRange(new Control[] { _lblMultiTitle, _chkMultiRoblox, _chkDirectJoin, _chkAutoCloseSame, _chkLockCookies, _lblDelay, _numDelay });
+            cardMulti.Controls.AddRange(new Control[] { _lblMultiTitle, _chkMultiRoblox, _chkDirectJoin, _chkAutoCloseSame, _chkLockCookies, _chkRenameWindows, _lblDelay, _numDelay });
             Controls.Add(cardMulti);
 
             // Card 4: Performance (FPS Unlocker)
-            var cardFps = new ModernCardPanel { Location = new Point(12, 412), Size = new Size(436, 68) };
-            _lblFpsTitle = new Label { Location = new Point(14, 10), AutoSize = true, Font = _sectionFont };
-            _chkUnlockFps = new CheckBox { Location = new Point(14, 36), AutoSize = true, Checked = settings.UnlockFps };
+            var cardFps = new ModernCardPanel { Location = new Point(12, 412), Size = new Size(436, 66) };
+            _lblFpsTitle = new Label { Location = new Point(14, 9), AutoSize = true, Font = _sectionFont };
+            _chkUnlockFps = new CheckBox { Location = new Point(14, 35), AutoSize = true, Checked = settings.UnlockFps };
             _numMaxFps = new NumericUpDown
             {
-                Location = new Point(182, 34),
+                Location = new Point(182, 33),
                 Size = new Size(64, 24),
                 Minimum = 5,
                 Maximum = 999,
@@ -198,7 +204,7 @@ namespace RobloxAccountManager.UI
             };
             _btnOptimizer = new ModernButton
             {
-                Location = new Point(256, 30),
+                Location = new Point(256, 29),
                 Size = new Size(164, 28),
                 Variant = ButtonVariant.SecondaryCyan,
                 Font = new Font("Segoe UI", 8.2f, FontStyle.Bold)
@@ -209,6 +215,7 @@ namespace RobloxAccountManager.UI
                 {
                     _chkUnlockFps.Checked = _settings.UnlockFps;
                     _numMaxFps.Value = Math.Max(5, Math.Min(999, _settings.MaxFps));
+                    _chkRenameWindows.Checked = _settings.RenameWindowsToAccount;
                     _onSettingsChanged?.Invoke();
                 });
                 f.ShowDialog(this);
@@ -217,25 +224,40 @@ namespace RobloxAccountManager.UI
             Controls.Add(cardFps);
 
             // Card 5: Security
-            var cardSec = new ModernCardPanel { Location = new Point(12, 492), Size = new Size(436, 68) };
-            _lblSecTitle = new Label { Location = new Point(14, 10), AutoSize = true, Font = _sectionFont };
-            _lblSecurityStatus = new Label { Location = new Point(14, 31), Size = new Size(254, 32), Tag = "Muted", Font = new Font("Segoe UI", 8.2f) };
-            _btnSec = new ModernButton { Location = new Point(272, 26), Size = new Size(148, 30), Variant = ButtonVariant.SecondaryCyan };
+            var cardSec = new ModernCardPanel { Location = new Point(12, 486), Size = new Size(436, 66) };
+            _lblSecTitle = new Label { Location = new Point(14, 9), AutoSize = true, Font = _sectionFont };
+            _lblSecurityStatus = new Label { Location = new Point(14, 29), Size = new Size(254, 32), Tag = "Muted", Font = new Font("Segoe UI", 8.2f) };
+            _btnSec = new ModernButton { Location = new Point(272, 24), Size = new Size(148, 30), Variant = ButtonVariant.SecondaryCyan };
             _btnSec.Click += (s, e) => ToggleMasterPassword();
             cardSec.Controls.AddRange(new Control[] { _lblSecTitle, _lblSecurityStatus, _btnSec });
             Controls.Add(cardSec);
 
+            // Card 6: Updates (v1.1.0)
+            var cardUpdates = new ModernCardPanel { Location = new Point(12, 560), Size = new Size(436, 64) };
+            _lblUpdatesTitle = new Label { Location = new Point(14, 9), AutoSize = true, Font = _sectionFont, UseMnemonic = false };
+            _chkCheckUpdates = new CheckBox { Location = new Point(14, 34), AutoSize = true, Checked = settings.CheckUpdatesOnStartup, UseMnemonic = false };
+            _btnCheckUpdates = new ModernButton
+            {
+                Location = new Point(272, 27),
+                Size = new Size(148, 28),
+                Variant = ButtonVariant.Neutral,
+                Font = new Font("Segoe UI", 8.3f, FontStyle.Bold)
+            };
+            _btnCheckUpdates.Click += async (s, e) => await RunManualUpdateCheckAsync();
+            cardUpdates.Controls.AddRange(new Control[] { _lblUpdatesTitle, _chkCheckUpdates, _btnCheckUpdates });
+            Controls.Add(cardUpdates);
+
             // Bottom buttons
             _btnSave = new ModernButton
             {
-                Location = new Point(238, 570),
+                Location = new Point(238, 634),
                 Size = new Size(118, 30),
                 Variant = ButtonVariant.PrimaryGradient,
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold)
             };
             _btnCancel = new ModernButton
             {
-                Location = new Point(364, 570),
+                Location = new Point(364, 634),
                 Size = new Size(84, 30),
                 DialogResult = DialogResult.Cancel,
                 Variant = ButtonVariant.Neutral
@@ -249,14 +271,19 @@ namespace RobloxAccountManager.UI
                 _settings.DirectJoin = _chkDirectJoin.Checked;
                 _settings.AutoCloseSameAccount = _chkAutoCloseSame.Checked;
                 _settings.LockCookiesFile = _chkLockCookies.Checked;
+                _settings.RenameWindowsToAccount = _chkRenameWindows.Checked;
                 _settings.LaunchDelaySeconds = (int)_numDelay.Value;
                 _settings.UnlockFps = _chkUnlockFps.Checked;
                 _settings.MaxFps = (int)_numMaxFps.Value;
+                _settings.CheckUpdatesOnStartup = _chkCheckUpdates.Checked;
 
                 L.SetLanguage(_settings.Language);
                 StorageService.SaveSettings(_settings);
                 GameOptimizerService.ApplyClientOptimizations(_settings);
                 GameOptimizerService.UpdateSettings(_settings);
+                AfkAutomationService.UpdateSettings(_settings);
+                if (_settings.RenameWindowsToAccount)
+                    AfkAutomationService.RefreshWindowTitlesNow(_settings);
                 MultiInstanceService.SetLockCookiesPreference(_settings.LockCookiesFile);
                 MultiInstanceService.SetEnabled(_settings.EnableMultiRoblox);
                 _onLanguageChanged?.Invoke();
@@ -294,6 +321,7 @@ namespace RobloxAccountManager.UI
             _chkDirectJoin.Text = L.T("settings.chk_direct");
             _chkAutoCloseSame.Text = L.T("settings.chk_autoclose");
             _chkLockCookies.Text = L.T("settings.chk_lock_cookies");
+            _chkRenameWindows.Text = L.T("settings.chk_rename_win");
             _lblDelay.Text = L.T("settings.lbl_delay");
 
             _lblFpsTitle.Text = L.T("settings.grp_fps");
@@ -303,8 +331,46 @@ namespace RobloxAccountManager.UI
             _lblSecTitle.Text = L.T("settings.grp_security");
             UpdateSecurityControls();
 
+            _lblUpdatesTitle.Text = L.T("settings.grp_updates");
+            _chkCheckUpdates.Text = L.T("settings.chk_check_updates");
+            _btnCheckUpdates.Text = L.T("settings.btn_check_updates");
+
             _btnSave.Text = L.T("settings.btn_save");
             _btnCancel.Text = L.T("common.close");
+        }
+
+        private async System.Threading.Tasks.Task RunManualUpdateCheckAsync()
+        {
+            _btnCheckUpdates.Enabled = false;
+            _btnCheckUpdates.Text = L.T("settings.btn_checking_updates");
+            try
+            {
+                var res = await UpdateCheckerService.CheckForUpdateAsync();
+                if (!res.Success)
+                {
+                    MessageBox.Show(L.F("settings.upd_error_fmt", res.ErrorMessage), L.T("settings.upd_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                else if (res.IsUpdateAvailable)
+                {
+                    if (MessageBox.Show(L.F("settings.upd_available_fmt", res.CurrentVersion, res.LatestVersion), L.T("settings.upd_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                    {
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(res.ReleaseUrl) { UseShellExecute = true }); }
+                        catch { }
+                    }
+                }
+                else
+                {
+                    MessageBox.Show(L.F("settings.upd_uptodate_fmt", res.CurrentVersion), L.T("settings.upd_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    _btnCheckUpdates.Text = L.T("settings.btn_check_updates");
+                    _btnCheckUpdates.Enabled = true;
+                }
+            }
         }
 
         private void PopulateVersionDropdown()
