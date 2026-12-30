@@ -214,7 +214,10 @@ namespace RobloxAccountManager.Services
             if (raw.StartsWith("VIP:", StringComparison.OrdinalIgnoreCase))
                 return (true, string.Empty, raw.Substring(4).Trim(), string.Empty);
 
-            return (false, string.Empty, string.Empty, raw);
+            if (Guid.TryParse(raw, out Guid parsedGuid))
+                return (false, string.Empty, string.Empty, parsedGuid.ToString("D"));
+
+            return (false, string.Empty, string.Empty, string.Empty);
         }
 
         public static async Task CloseExistingAccountTabAsync(string browserTrackerId)
@@ -290,11 +293,7 @@ namespace RobloxAccountManager.Services
             string placeLauncherUrl;
             if (isVip)
             {
-                placeLauncherUrl = $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestPrivateGame&placeId={placeId}";
-                if (!string.IsNullOrEmpty(linkCode))
-                    placeLauncherUrl += "&linkCode=" + Uri.EscapeDataString(linkCode);
-                if (!string.IsNullOrEmpty(accessCode))
-                    placeLauncherUrl += "&accessCode=" + Uri.EscapeDataString(accessCode);
+                placeLauncherUrl = $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestPrivateGame&placeId={placeId}&accessCode={Uri.EscapeDataString(accessCode ?? string.Empty)}&linkCode={Uri.EscapeDataString(linkCode ?? string.Empty)}";
             }
             else if (followUser)
             {
@@ -309,6 +308,8 @@ namespace RobloxAccountManager.Services
 
             try
             {
+                string uri = $"roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{launchTime}+placelauncherurl:{HttpUtility.UrlEncode(placeLauncherUrl)}+browsertrackerid:{trackerId}+robloxLocale:en_us+gameLocale:en_us+channel:+LaunchExp:InApp";
+
                 if (ShouldUseDirectLaunch(settings))
                 {
                     string exe = ResolveRobloxExecutablePath(settings);
@@ -322,26 +323,22 @@ namespace RobloxAccountManager.Services
                             : L.T("launch.selected_version_not_found"));
                     }
 
+                    string args = (settings != null && settings.DirectJoin)
+                        ? $"--app -t {ticket} -j \"{placeLauncherUrl}\" -b {trackerId} --launchtime={launchTime} --rloc en_us --gloc en_us"
+                        : uri;
+
                     var psi = new ProcessStartInfo(exe)
                     {
                         UseShellExecute = false,
                         WorkingDirectory = Path.GetDirectoryName(exe),
-                        Arguments = $"--app -t {ticket} -j \"{placeLauncherUrl}\" -b {trackerId} --launchtime={launchTime} --rloc en_us --gloc en_us"
+                        Arguments = args
                     };
-                    await Task.Run(() => { using Process p = Process.Start(psi); });
+                    await Task.Run(() => { using Process p = Process.Start(psi); }, token);
                 }
                 else
                 {
-                    string uri = $"roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{launchTime}+placelauncherurl:{HttpUtility.UrlEncode(placeLauncherUrl)}+browsertrackerid:{trackerId}+robloxLocale:en_us+gameLocale:en_us+channel:+LaunchExp:InApp";
                     var psi = new ProcessStartInfo(uri) { UseShellExecute = true };
-                    await Task.Run(() =>
-                    {
-                        using Process p = Process.Start(psi);
-                        if (p != null)
-                        {
-                            try { p.WaitForExit(15000); } catch { }
-                        }
-                    }, token);
+                    await Task.Run(() => { using Process p = Process.Start(psi); }, token);
                 }
 
                 account.LastUsed = DateTime.Now;
@@ -364,6 +361,129 @@ namespace RobloxAccountManager.Services
             }
             catch (Exception ex)
             {
+                return (false, L.F("launch.err_fmt", ex.Message));
+            }
+        }
+
+        public static async Task<(bool ok, string message)> OpenAccountInRobloxAppAsync(
+            Account account,
+            AppSettings settings,
+            Action onCookieRefreshed = null)
+        {
+            if (account == null)
+                return (false, L.T("launch.no_account"));
+
+            string trackerId = account.EnsureBrowserTrackerId();
+            var (ticketOk, ticket, ticketErr) = await RobloxApiService.GetCsrfAndAuthTicketAsync(account.SecurityToken);
+            if (!ticketOk)
+                return (false, $"[{account.Username}] {ticketErr}");
+
+            if (settings != null && settings.AutoCloseSameAccount)
+                await CloseExistingAccountTabAsync(trackerId);
+
+            MultiInstanceService.PauseCookiesLock();
+            try
+            {
+                await MultiInstanceService.PrepareForLaunchAsync();
+                HashSet<int> beforePids = MultiInstanceService.SnapshotRobloxPids();
+                long launchTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                string appUri = $"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{launchTime}+browsertrackerid:{trackerId}+robloxLocale:en_us+gameLocale:en_us+channel:+LaunchExp:InApp";
+
+                if (ShouldUseDirectLaunch(settings))
+                {
+                    string exe = ResolveRobloxExecutablePath(settings);
+                    if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
+                    {
+                        MultiInstanceService.ResumeCookiesLock();
+                        return (false, L.T("launch.global_exe_not_found"));
+                    }
+
+                    var psi = new ProcessStartInfo(exe)
+                    {
+                        UseShellExecute = false,
+                        WorkingDirectory = Path.GetDirectoryName(exe),
+                        Arguments = appUri
+                    };
+                    await Task.Run(() => { using Process p = Process.Start(psi); });
+                }
+                else
+                {
+                    var psi = new ProcessStartInfo(appUri) { UseShellExecute = true };
+                    await Task.Run(() => { using Process p = Process.Start(psi); });
+                }
+
+                account.LastUsed = DateTime.Now;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        int watchedPid = 0;
+                        DateTime findDeadline = DateTime.UtcNow.AddSeconds(30);
+                        while (DateTime.UtcNow < findDeadline && watchedPid == 0)
+                        {
+                            await Task.Delay(500);
+                            foreach (Process p in Process.GetProcessesByName("RobloxPlayerBeta"))
+                            {
+                                try
+                                {
+                                    if (watchedPid == 0 && !beforePids.Contains(p.Id))
+                                    {
+                                        watchedPid = p.Id;
+                                    }
+                                    else if (watchedPid == 0 && MatchesBrowserTrackerId(GetCommandLineSafe(p.Id), trackerId))
+                                    {
+                                        watchedPid = p.Id;
+                                    }
+                                }
+                                catch { }
+                                finally { p.Dispose(); }
+                            }
+                        }
+
+                        if (watchedPid > 0)
+                        {
+                            DateTime waitDeadline = DateTime.UtcNow.AddMinutes(15);
+                            while (DateTime.UtcNow < waitDeadline)
+                            {
+                                bool stillAlive = false;
+                                try
+                                {
+                                    using Process p = Process.GetProcessById(watchedPid);
+                                    stillAlive = !p.HasExited && string.Equals(p.ProcessName, "RobloxPlayerBeta", StringComparison.OrdinalIgnoreCase);
+                                }
+                                catch { stillAlive = false; }
+
+                                if (!stillAlive) break;
+                                await Task.Delay(1500);
+                            }
+                        }
+
+                        var tokens = RobloxAppImporterService.ReadTokensFromRobloxCookiesFile();
+                        foreach (string tok in tokens)
+                        {
+                            if (string.IsNullOrEmpty(tok) || string.Equals(tok, account.SecurityToken, StringComparison.Ordinal))
+                                continue;
+                            var (ok, uid, _, _, _) = await RobloxApiService.ValidateCookieAsync(tok);
+                            if (ok && uid == account.UserId)
+                            {
+                                account.SecurityToken = tok;
+                                onCookieRefreshed?.Invoke();
+                                break;
+                            }
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        MultiInstanceService.ResumeCookiesLock();
+                    }
+                });
+
+                return (true, "OK");
+            }
+            catch (Exception ex)
+            {
+                MultiInstanceService.ResumeCookiesLock();
                 return (false, L.F("launch.err_fmt", ex.Message));
             }
         }

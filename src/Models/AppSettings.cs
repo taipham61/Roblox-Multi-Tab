@@ -57,7 +57,7 @@ namespace RobloxAccountManager.Models
 
         public string Language { get; set; } = "en";
         public int ThemeSchemaVersion { get; set; } = 2;
-        public int OptimizerSafetyVersion { get; set; } = 2;
+        public int OptimizerSafetyVersion { get; set; } = 3;
 
         public bool IsDarkMode { get; set; } = true;
         public string BackgroundHex { get; set; } = "#0E1118";

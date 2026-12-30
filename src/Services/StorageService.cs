@@ -66,6 +66,12 @@ namespace RobloxAccountManager.Services
                                 loaded.OptimizerSafetyVersion = 2;
                                 migrated = true;
                             }
+                            if (loaded.OptimizerSafetyVersion < 3)
+                            {
+                                loaded.DirectJoin = false;
+                                loaded.OptimizerSafetyVersion = 3;
+                                migrated = true;
+                            }
                             if (migrated)
                             {
                                 try { File.WriteAllText(SettingsPath, CreateSerializer().Serialize(loaded), Encoding.UTF8); } catch { }

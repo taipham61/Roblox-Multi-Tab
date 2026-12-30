@@ -115,9 +115,7 @@ namespace RobloxAccountManager.Services
             if (string.IsNullOrEmpty(token))
                 return (false, string.Empty, L.T("api.empty_cookie"));
 
-            string referer = placeId > 0
-                ? $"https://www.roblox.com/games/{placeId}/"
-                : "https://www.roblox.com/";
+            const string referer = "https://www.roblox.com/games/4924922222/Brookhaven-RP";
 
             await TicketGate.WaitAsync();
             try
@@ -136,7 +134,7 @@ namespace RobloxAccountManager.Services
                     req.Headers.TryAddWithoutValidation("Referer", referer);
                     if (!string.IsNullOrEmpty(csrf))
                         req.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf);
-                    req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+                    req.Content = new StringContent(string.Empty, Encoding.UTF8, "application/json");
 
                     using var resp = await Http.SendAsync(req);
                     int code = (int)resp.StatusCode;
@@ -174,7 +172,7 @@ namespace RobloxAccountManager.Services
                                 req2.Headers.TryAddWithoutValidation("Cookie", ".ROBLOSECURITY=" + token);
                                 req2.Headers.TryAddWithoutValidation("Referer", referer);
                                 req2.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", newCsrf);
-                                req2.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+                                req2.Content = new StringContent(string.Empty, Encoding.UTF8, "application/json");
 
                                 using var resp2 = await Http.SendAsync(req2);
                                 int code2 = (int)resp2.StatusCode;

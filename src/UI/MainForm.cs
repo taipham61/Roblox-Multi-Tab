@@ -66,8 +66,8 @@ namespace RobloxAccountManager.UI
         private readonly ContextMenuStrip _multiMenu;
 
         private ToolStripMenuItem _mAppLogin, _mAppImport, _mCookie, _mWeb;
-        private ToolStripMenuItem _mMultiToggle, _mUnlockNow, _mDirect, _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist, _mGrid, _mCascade, _mAfkTiles, _mRestoreBorders, _mTrimRam, _mDeepRam, _mMin, _mCloseAll;
-        private ToolStripMenuItem _mCtxJoin, _mCtxExpandWin, _mCtxMoveGroup, _mCtxToggleGroup, _mCtxRefresh, _mCtxRobux, _mCtxCopyUser, _mCtxCopyId, _mCtxCopyCookie, _mCtxDelete;
+        private ToolStripMenuItem _mMultiToggle, _mUnlockNow, _mDirect, _mLockCookiesToggle, _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist, _mGrid, _mCascade, _mAfkTiles, _mRestoreBorders, _mTrimRam, _mDeepRam, _mMin, _mCloseAll;
+        private ToolStripMenuItem _mCtxJoin, _mCtxExpandWin, _mCtxOpenApp, _mCtxMoveGroup, _mCtxToggleGroup, _mCtxRefresh, _mCtxRobux, _mCtxCopyUser, _mCtxCopyId, _mCtxCopyCookie, _mCtxDelete;
 
         private string _availableUpdateUrl = UpdateCheckerService.ReleasesPageUrl;
         private string _availableUpdateVersion = string.Empty;
@@ -570,7 +570,7 @@ namespace RobloxAccountManager.UI
                 TextRenderer.DrawText(g, "MULTI-", _owner._brandFont, new Point(tx + sRoblox.Width, ty), ThemeManager.AccentOrangeWarm, flags);
                 TextRenderer.DrawText(g, "TAB", _owner._brandFont, new Point(tx + sRoblox.Width + sMulti.Width, ty), ThemeManager.AccentSecondary, flags);
 
-                // v1.1.1 x64 pill badge
+                // v1.1.2 x64 pill badge
                 int bx = tx + sRoblox.Width + sMulti.Width + sTab.Width + 8;
                 Rectangle badgeRect = new Rectangle(bx, 19, 64, 18);
                 using (var bp = ThemeManager.CreateRoundedRectPath(badgeRect, 5))
@@ -580,7 +580,7 @@ namespace RobloxAccountManager.UI
                     g.FillPath(bb, bp);
                     g.DrawPath(bpen, bp);
                 }
-                TextRenderer.DrawText(g, "v1.1.1 x64", _owner._badgeFont, badgeRect,
+                TextRenderer.DrawText(g, "v1.1.2 x64", _owner._badgeFont, badgeRect,
                     ThemeManager.CurrentSettings.IsDarkMode ? ThemeManager.AccentSecondary : ThemeManager.AccentBlue,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
 
@@ -671,6 +671,7 @@ namespace RobloxAccountManager.UI
             _mMultiToggle = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
             _mUnlockNow = new ToolStripMenuItem();
             _mDirect = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
+            _mLockCookiesToggle = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
             _mMaxAltsToggle = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
             _mAntiAfkToggle = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
             _mAutoRelaunchToggle = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
@@ -689,6 +690,7 @@ namespace RobloxAccountManager.UI
             {
                 _mMultiToggle.Checked = _settings.EnableMultiRoblox;
                 _mDirect.Checked = _settings.DirectJoin;
+                _mLockCookiesToggle.Checked = _settings.LockCookiesFile;
                 _mMaxAltsToggle.Checked = _settings.EnableMaxAlts;
                 _mAntiAfkToggle.Checked = _settings.EnableAntiAfk;
                 _mAutoRelaunchToggle.Checked = _settings.EnableAutoRelaunch;
@@ -728,6 +730,14 @@ namespace RobloxAccountManager.UI
             {
                 _settings.DirectJoin = !_settings.DirectJoin;
                 StorageService.SaveSettings(_settings);
+            };
+
+            _mLockCookiesToggle.Click += (s, e) =>
+            {
+                _settings.LockCookiesFile = !_settings.LockCookiesFile;
+                StorageService.SaveSettings(_settings);
+                MultiInstanceService.SetLockCookiesPreference(_settings.LockCookiesFile);
+                UpdateStatusBar();
             };
 
             _mMaxAltsToggle.Click += (s, e) =>
@@ -827,7 +837,7 @@ namespace RobloxAccountManager.UI
 
             menu.Items.AddRange(new ToolStripItem[]
             {
-                _mMultiToggle, _mUnlockNow, _mDirect,
+                _mMultiToggle, _mUnlockNow, _mDirect, _mLockCookiesToggle,
                 new ToolStripSeparator(),
                 _mMaxAltsToggle, _mAntiAfkToggle, _mAutoRelaunchToggle, _mRenameWinToggle, _mClearWatchlist,
                 new ToolStripSeparator(),
@@ -841,6 +851,7 @@ namespace RobloxAccountManager.UI
             var menu = new ContextMenuStrip();
             _mCtxJoin = new ToolStripMenuItem();
             _mCtxExpandWin = new ToolStripMenuItem();
+            _mCtxOpenApp = new ToolStripMenuItem();
             _mCtxMoveGroup = new ToolStripMenuItem();
             _mCtxToggleGroup = new ToolStripMenuItem();
             _mCtxRefresh = new ToolStripMenuItem();
@@ -860,6 +871,19 @@ namespace RobloxAccountManager.UI
                     if (GameOptimizerService.RestoreWindowBorders(Screen.FromControl(this)) == 0)
                         MessageBox.Show(L.T("ctx.expand_not_found"), L.T("main.btn_multitab"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
+            };
+            _mCtxOpenApp.Click += async (s, e) =>
+            {
+                var sel = GetSelectedAccounts();
+                if (sel.Count == 0) return;
+                var (ok, msg) = await RobloxLauncherService.OpenAccountInRobloxAppAsync(sel[0], _settings, () =>
+                {
+                    StorageService.SaveAccounts(_accounts, _masterPassword);
+                });
+                if (!ok)
+                    MessageBox.Show(msg, L.T("main.join_failed_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                else
+                    UpdateStatusBar();
             };
             _mCtxMoveGroup.Click += (s, e) => MoveSelectedToGroup();
             _mCtxToggleGroup.Click += (s, e) =>
@@ -890,7 +914,7 @@ namespace RobloxAccountManager.UI
 
             menu.Items.AddRange(new ToolStripItem[]
             {
-                _mCtxJoin, _mCtxExpandWin, new ToolStripSeparator(),
+                _mCtxJoin, _mCtxExpandWin, _mCtxOpenApp, new ToolStripSeparator(),
                 _mCtxMoveGroup, _mCtxToggleGroup, _mCtxRefresh, _mCtxRobux,
                 new ToolStripSeparator(),
                 _mCtxCopyUser, _mCtxCopyId, _mCtxCopyCookie,
@@ -955,6 +979,7 @@ namespace RobloxAccountManager.UI
             _mMultiToggle.Text = L.T("multi.menu_toggle");
             _mUnlockNow.Text = L.T("multi.menu_unlock_now");
             _mDirect.Text = L.T("multi.menu_direct");
+            _mLockCookiesToggle.Text = L.T("multi.menu_lock_cookies");
             _mMaxAltsToggle.Text = L.T("multi.menu_max_alts");
             _mAntiAfkToggle.Text = L.T("multi.menu_anti_afk");
             _mAutoRelaunchToggle.Text = L.T("multi.menu_auto_relaunch");
@@ -974,6 +999,7 @@ namespace RobloxAccountManager.UI
 
             _mCtxJoin.Text = L.T("ctx.join");
             _mCtxExpandWin.Text = L.T("ctx.expand_win");
+            _mCtxOpenApp.Text = L.T("ctx.open_app_verify");
             _mCtxMoveGroup.Text = L.T("ctx.move_group");
             _mCtxToggleGroup.Text = L.T("ctx.toggle_group");
             _mCtxRefresh.Text = L.T("ctx.refresh_status");
