@@ -209,10 +209,24 @@ namespace RobloxAccountManager.UI
         public static void ApplyMenuTheme(ContextMenuStrip menu)
         {
             if (menu == null) return;
+            bool hasCheckItems = Equals(menu.Tag, "CheckMenu");
+            if (!hasCheckItems)
+            {
+                foreach (ToolStripItem checkItem in menu.Items)
+                {
+                    if (checkItem is ToolStripMenuItem cmi && (cmi.Checked || Equals(cmi.Tag, "Toggle")))
+                    {
+                        hasCheckItems = true;
+                        break;
+                    }
+                }
+            }
+
             menu.Renderer = new ThemedMenuRenderer();
             menu.BackColor = Surface;
             menu.ForeColor = Foreground;
             menu.ShowImageMargin = false;
+            menu.ShowCheckMargin = hasCheckItems;
             menu.Padding = new Padding(4);
             foreach (ToolStripItem item in menu.Items)
             {
@@ -220,7 +234,7 @@ namespace RobloxAccountManager.UI
                 item.ForeColor = Foreground;
                 if (item is ToolStripMenuItem mi)
                 {
-                    mi.Padding = new Padding(8, 5, 10, 5);
+                    mi.Padding = new Padding(hasCheckItems ? 6 : 8, 5, 10, 5);
                     if (mi.HasDropDownItems)
                     {
                         foreach (ToolStripItem sub in mi.DropDownItems)
@@ -390,14 +404,26 @@ namespace RobloxAccountManager.UI
 
             protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
             {
-                if (!e.Item.Selected) return;
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                var rect = new Rectangle(2, 1, e.Item.Width - 5, e.Item.Height - 3);
-                using var path = CreateRoundedRectPath(rect, 5);
-                using var b = new SolidBrush(SelectionBg);
-                using var p = new Pen(Color.FromArgb(140, AccentSecondary));
-                e.Graphics.FillPath(b, path);
-                e.Graphics.DrawPath(p, path);
+                if (e.Item.Selected)
+                {
+                    var rect = new Rectangle(2, 1, e.Item.Width - 5, e.Item.Height - 3);
+                    using var path = CreateRoundedRectPath(rect, 5);
+                    using var b = new SolidBrush(SelectionBg);
+                    using var p = new Pen(Color.FromArgb(140, AccentSecondary));
+                    e.Graphics.FillPath(b, path);
+                    e.Graphics.DrawPath(p, path);
+                }
+
+                if (e.Item is ToolStripMenuItem mi && Equals(mi.Tag, "Toggle") && !mi.Checked)
+                {
+                    var box = new Rectangle(8, Math.Max(2, (mi.Height - 14) / 2), 14, 14);
+                    using var bp = CreateRoundedRectPath(box, 4);
+                    using var bg = new SolidBrush(InputBg);
+                    using var pen = new Pen(Color.FromArgb(150, MutedForeground), 1.2f);
+                    e.Graphics.FillPath(bg, bp);
+                    e.Graphics.DrawPath(pen, bp);
+                }
             }
 
             protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
@@ -410,7 +436,13 @@ namespace RobloxAccountManager.UI
             protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                var r = new Rectangle(e.ImageRectangle.X + 2, e.ImageRectangle.Y + 2, 14, 14);
+                int x = e.Item != null && Equals(e.Item.Tag, "Toggle")
+                    ? 8
+                    : Math.Max(4, e.ImageRectangle.X + (e.ImageRectangle.Width - 14) / 2);
+                int y = e.Item != null
+                    ? Math.Max(2, (e.Item.Height - 14) / 2)
+                    : e.ImageRectangle.Y + 2;
+                var r = new Rectangle(x, y, 14, 14);
                 using var path = CreateRoundedRectPath(r, 4);
                 using var b = new SolidBrush(AccentSecondary);
                 e.Graphics.FillPath(b, path);

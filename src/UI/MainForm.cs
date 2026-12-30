@@ -644,14 +644,14 @@ namespace RobloxAccountManager.UI
 
         private ContextMenuStrip BuildMultiTabMenu()
         {
-            var menu = new ContextMenuStrip();
-            _mMultiToggle = new ToolStripMenuItem { CheckOnClick = false };
+            var menu = new ContextMenuStrip { Tag = "CheckMenu" };
+            _mMultiToggle = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
             _mUnlockNow = new ToolStripMenuItem();
-            _mDirect = new ToolStripMenuItem { CheckOnClick = false };
-            _mMaxAltsToggle = new ToolStripMenuItem { CheckOnClick = false };
-            _mAntiAfkToggle = new ToolStripMenuItem { CheckOnClick = false };
-            _mAutoRelaunchToggle = new ToolStripMenuItem { CheckOnClick = false };
-            _mRenameWinToggle = new ToolStripMenuItem { CheckOnClick = false };
+            _mDirect = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
+            _mMaxAltsToggle = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
+            _mAntiAfkToggle = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
+            _mAutoRelaunchToggle = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
+            _mRenameWinToggle = new ToolStripMenuItem { CheckOnClick = false, Tag = "Toggle" };
             _mClearWatchlist = new ToolStripMenuItem();
             _mGrid = new ToolStripMenuItem();
             _mCascade = new ToolStripMenuItem();
