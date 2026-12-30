@@ -570,7 +570,7 @@ namespace RobloxAccountManager.UI
                 TextRenderer.DrawText(g, "MULTI-", _owner._brandFont, new Point(tx + sRoblox.Width, ty), ThemeManager.AccentOrangeWarm, flags);
                 TextRenderer.DrawText(g, "TAB", _owner._brandFont, new Point(tx + sRoblox.Width + sMulti.Width, ty), ThemeManager.AccentSecondary, flags);
 
-                // v1.1.2 x64 pill badge
+                // v1.1.1 x64 pill badge
                 int bx = tx + sRoblox.Width + sMulti.Width + sTab.Width + 8;
                 Rectangle badgeRect = new Rectangle(bx, 19, 64, 18);
                 using (var bp = ThemeManager.CreateRoundedRectPath(badgeRect, 5))
@@ -580,7 +580,7 @@ namespace RobloxAccountManager.UI
                     g.FillPath(bb, bp);
                     g.DrawPath(bpen, bp);
                 }
-                TextRenderer.DrawText(g, "v1.1.2 x64", _owner._badgeFont, badgeRect,
+                TextRenderer.DrawText(g, "v1.1.1 x64", _owner._badgeFont, badgeRect,
                     ThemeManager.CurrentSettings.IsDarkMode ? ThemeManager.AccentSecondary : ThemeManager.AccentBlue,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
 

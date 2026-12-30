@@ -36,7 +36,7 @@
   - Sign in via **Roblox App**, 1-Click session import, or bulk paste / drag-and-drop **`.ROBLOSECURITY` cookies**.
   - Join via **Place ID**, **Job ID**, **VIP Server Link**, **Server List**, random server shuffle, or **Follow Player**.
   - Groups, aliases, notes, search filter, hide usernames toggle, live status dots, and Robux balance check.
-- **AFK Automation & Max Alts (`v1.1.2`)**
+- **AFK Automation & Max Alts (`v1.1.1`)**
   - **Max Alts Mode (`EcoQoS`)** automatically throttles background Roblox tabs to Windows Efficiency Mode + `BelowNormal` CPU while keeping your active foreground tab at `Normal`.
   - **Smart Anti-AFK** (`Mouse Nudge`, `Space Jump`, or `Camera Zoom I/O`) keeps background windows alive without interrupting gameplay.
   - **Auto-Relaunch Watcher** with 55s grace period, updater detection, and **Crash Breaker** cooldown to recover crashed tabs safely.
