@@ -38,7 +38,8 @@ namespace RobloxAccountManager.Services
 
             // MainForm header & status
             ["main.title"] = "Roblox Multi Tab",
-            ["main.title_fmt"] = "Roblox Multi Tab  |  Multi-Tab: {0}  |  Tabs: {1}",
+            ["main.title_fmt"] = "Roblox Multi Tab v1.1.0  |  Multi-Tab: {0}  |  Tabs: {1}",
+            ["main.tip_discord"] = "Join our official Discord server",
             ["main.founder_label"] = "Founder:",
             ["main.pill_multi_fmt"] = "Multi-Tab: {0}",
             ["main.pill_lock_fmt"] = "773 Lock: {0}",
@@ -335,7 +336,7 @@ namespace RobloxAccountManager.Services
             ["multi.menu_clear_watch_fmt"] = "Clear Relaunch Watchlist [{0}]",
             ["multi.watch_cleared"] = "Cleared auto-relaunch watchlist.",
             ["settings.chk_rename_win"] = "Label Roblox window titles with account name",
-            ["settings.grp_updates"] = "Updates (GitHub Releases)",
+            ["settings.grp_updates"] = "Updates (v1.1.0 — GitHub Releases)",
             ["settings.chk_check_updates"] = "Check for updates on startup",
             ["settings.btn_check_updates"] = "Check Now",
             ["settings.btn_checking_updates"] = "Checking...",
@@ -391,7 +392,8 @@ namespace RobloxAccountManager.Services
 
             // MainForm header & status
             ["main.title"] = "Roblox Multi Tab",
-            ["main.title_fmt"] = "Roblox Multi Tab  |  Đa tab: {0}  |  Đang mở: {1} tab",
+            ["main.title_fmt"] = "Roblox Multi Tab v1.1.0  |  Đa tab: {0}  |  Đang mở: {1} tab",
+            ["main.tip_discord"] = "Tham gia server Discord chính thức",
             ["main.founder_label"] = "Người sáng lập:",
             ["main.pill_multi_fmt"] = "Đa tab: {0}",
             ["main.pill_lock_fmt"] = "Khóa 773: {0}",
@@ -688,7 +690,7 @@ namespace RobloxAccountManager.Services
             ["multi.menu_clear_watch_fmt"] = "Xóa danh sách theo dõi [{0}]",
             ["multi.watch_cleared"] = "Đã xóa danh sách theo dõi tự mở lại.",
             ["settings.chk_rename_win"] = "Đổi tiêu đề cửa sổ Roblox theo tên tài khoản",
-            ["settings.grp_updates"] = "Cập nhật (GitHub Releases)",
+            ["settings.grp_updates"] = "Cập nhật (v1.1.0 — GitHub Releases)",
             ["settings.chk_check_updates"] = "Tự kiểm tra bản mới khi mở app",
             ["settings.btn_check_updates"] = "Kiểm tra ngay",
             ["settings.btn_checking_updates"] = "Đang kiểm tra...",

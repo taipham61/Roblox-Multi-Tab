@@ -25,6 +25,7 @@ namespace RobloxAccountManager.UI
         private readonly ModernButton _btnOptimize;
         private readonly ModernButton _btnTheme;
         private readonly ModernButton _btnSettings;
+        private readonly DiscordIconButton _btnDiscord;
 
         private readonly ModernCardPanel _accountsCard;
         private readonly Label _lblAccountsHeader;
@@ -118,7 +119,7 @@ namespace RobloxAccountManager.UI
             };
             _btnUpdateAvailable = new ModernButton
             {
-                Location = new Point(604, 13),
+                Location = new Point(562, 13),
                 Size = new Size(86, 30),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Variant = ButtonVariant.PrimaryGradient,
@@ -133,7 +134,7 @@ namespace RobloxAccountManager.UI
 
             _btnOptimize = new ModernButton
             {
-                Location = new Point(698, 13),
+                Location = new Point(656, 13),
                 Size = new Size(76, 30),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Variant = ButtonVariant.SecondaryCyan,
@@ -147,7 +148,7 @@ namespace RobloxAccountManager.UI
 
             _btnTheme = new ModernButton
             {
-                Location = new Point(782, 13),
+                Location = new Point(740, 13),
                 Size = new Size(82, 30),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Variant = ButtonVariant.Neutral
@@ -160,7 +161,7 @@ namespace RobloxAccountManager.UI
 
             _btnSettings = new ModernButton
             {
-                Location = new Point(872, 13),
+                Location = new Point(830, 13),
                 Size = new Size(76, 30),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Variant = ButtonVariant.Neutral
@@ -174,10 +175,24 @@ namespace RobloxAccountManager.UI
                 }, ApplyLanguage);
                 f.ShowDialog(this);
             };
+
+            _btnDiscord = new DiscordIconButton
+            {
+                Location = new Point(914, 13),
+                Size = new Size(34, 30),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            _btnDiscord.Click += (s, e) =>
+            {
+                try { Process.Start(new ProcessStartInfo("https://discord.gg/jUEsaDuWmR") { UseShellExecute = true }); }
+                catch { }
+            };
+
             _headerPanel.Controls.Add(_btnUpdateAvailable);
             _headerPanel.Controls.Add(_btnOptimize);
             _headerPanel.Controls.Add(_btnTheme);
             _headerPanel.Controls.Add(_btnSettings);
+            _headerPanel.Controls.Add(_btnDiscord);
             Controls.Add(_headerPanel);
 
             // --- LEFT CARD: ACCOUNTS ---
@@ -555,9 +570,9 @@ namespace RobloxAccountManager.UI
                 TextRenderer.DrawText(g, "MULTI-", _owner._brandFont, new Point(tx + sRoblox.Width, ty), ThemeManager.AccentOrangeWarm, flags);
                 TextRenderer.DrawText(g, "TAB", _owner._brandFont, new Point(tx + sRoblox.Width + sMulti.Width, ty), ThemeManager.AccentSecondary, flags);
 
-                // v1.1 x64 pill badge
+                // v1.1.0 x64 pill badge
                 int bx = tx + sRoblox.Width + sMulti.Width + sTab.Width + 8;
-                Rectangle badgeRect = new Rectangle(bx, 19, 54, 18);
+                Rectangle badgeRect = new Rectangle(bx, 19, 64, 18);
                 using (var bp = ThemeManager.CreateRoundedRectPath(badgeRect, 5))
                 using (var bb = new SolidBrush(ThemeManager.CyanTintBg))
                 using (var bpen = new Pen(Color.FromArgb(140, ThemeManager.AccentSecondary), 1f))
@@ -565,7 +580,7 @@ namespace RobloxAccountManager.UI
                     g.FillPath(bb, bp);
                     g.DrawPath(bpen, bp);
                 }
-                TextRenderer.DrawText(g, "v1.1 x64", _owner._badgeFont, badgeRect,
+                TextRenderer.DrawText(g, "v1.1.0 x64", _owner._badgeFont, badgeRect,
                     ThemeManager.CurrentSettings.IsDarkMode ? ThemeManager.AccentSecondary : ThemeManager.AccentBlue,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
 
@@ -879,6 +894,7 @@ namespace RobloxAccountManager.UI
             _btnOptimize.Text = L.T("main.btn_optimize");
             _btnTheme.Text = L.T("main.btn_theme");
             _btnSettings.Text = L.T("main.btn_settings");
+            _toolTip.SetToolTip(_btnDiscord, L.T("main.tip_discord"));
 
             _lblAccountsHeader.Text = L.T("main.accounts_header");
             _lblAccountsCount.Left = _lblAccountsHeader.Right + 6;

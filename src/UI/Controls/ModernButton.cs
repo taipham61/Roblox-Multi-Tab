@@ -344,4 +344,120 @@ namespace RobloxAccountManager.UI.Controls
             });
         }
     }
+
+    public class DiscordIconButton : ModernButton
+    {
+        private bool _isHovered;
+        private bool _isPressed;
+
+        public DiscordIconButton()
+        {
+            Size = new Size(34, 30);
+            CornerRadius = 7;
+            Text = string.Empty;
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            _isHovered = true;
+            Invalidate();
+            base.OnMouseEnter(e);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            _isHovered = false;
+            _isPressed = false;
+            Invalidate();
+            base.OnMouseLeave(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                _isPressed = true;
+                Invalidate();
+            }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (_isPressed)
+            {
+                _isPressed = false;
+                Invalidate();
+            }
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+            Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
+            if (rect.Width <= 1 || rect.Height <= 1) return;
+
+            Color bg = _isPressed
+                ? Color.FromArgb(71, 82, 196)
+                : (_isHovered ? Color.FromArgb(107, 118, 248) : Color.FromArgb(88, 101, 242));
+            Color borderColor = _isHovered ? Color.FromArgb(180, 190, 255) : Color.FromArgb(120, 134, 255);
+
+            using (GraphicsPath path = ThemeManager.CreateRoundedRectPath(rect, CornerRadius))
+            using (var b = new SolidBrush(bg))
+            using (var pen = new Pen(borderColor, 1f))
+            {
+                g.FillPath(b, path);
+                g.DrawPath(pen, path);
+            }
+
+            // Crisp vector Discord Clyde mark centered inside button (normalized 0..24 box)
+            float iconSize = Math.Min(Width, Height) * 0.62f;
+            float scale = iconSize / 24f;
+            float ox = (Width - iconSize) / 2f;
+            float oy = (Height - iconSize) / 2f + 0.5f;
+
+            var oldState = g.Save();
+            g.TranslateTransform(ox, oy);
+            g.ScaleTransform(scale, scale);
+
+            using (var mark = new GraphicsPath())
+            {
+                // Outer Clyde silhouette
+                mark.StartFigure();
+                mark.AddBezier(20.3f, 4.4f, 18.8f, 3.7f, 17.2f, 3.2f, 15.5f, 2.9f);
+                mark.AddBezier(15.3f, 3.3f, 15.0f, 3.8f, 14.9f, 4.2f, 14.7f, 4.7f);
+                mark.AddBezier(12.9f, 4.4f, 11.1f, 4.4f, 9.3f, 4.4f, 7.3f, 4.7f);
+                mark.AddBezier(7.1f, 4.2f, 6.9f, 3.8f, 6.7f, 3.3f, 6.5f, 2.9f);
+                mark.AddBezier(4.8f, 3.2f, 3.2f, 3.7f, 1.7f, 4.4f, 1.7f, 4.4f);
+                mark.AddBezier(-0.5f, 7.7f, -0.9f, 11.5f, -0.3f, 15.2f, 0.2f, 18.5f);
+                mark.AddBezier(2.1f, 19.9f, 3.9f, 20.8f, 5.7f, 21.3f, 5.7f, 21.3f);
+                mark.AddBezier(6.2f, 20.6f, 6.7f, 19.8f, 7.1f, 18.9f, 7.1f, 18.9f);
+                mark.AddBezier(6.3f, 18.6f, 5.5f, 18.2f, 4.8f, 17.8f, 4.8f, 17.8f);
+                mark.AddLine(5.4f, 17.3f, 5.6f, 17.1f);
+                mark.AddBezier(9.4f, 18.9f, 14.6f, 18.9f, 18.4f, 17.1f, 18.4f, 17.1f);
+                mark.AddLine(18.6f, 17.3f, 19.2f, 17.8f);
+                mark.AddBezier(18.5f, 18.2f, 17.7f, 18.6f, 16.9f, 18.9f, 16.9f, 18.9f);
+                mark.AddBezier(17.3f, 19.8f, 17.8f, 20.6f, 18.3f, 21.3f, 18.3f, 21.3f);
+                mark.AddBezier(20.1f, 20.8f, 21.9f, 19.9f, 23.8f, 18.5f, 23.8f, 18.5f);
+                mark.AddBezier(24.3f, 14.6f, 24.4f, 10.6f, 22.3f, 4.4f, 20.3f, 4.4f);
+                mark.CloseFigure();
+
+                using (var white = new SolidBrush(Color.White))
+                    g.FillPath(white, mark);
+            }
+
+            // Two crisp eye cutouts matching button background
+            using (var eyeBrush = new SolidBrush(bg))
+            {
+                g.FillEllipse(eyeBrush, 5.9f, 10.2f, 3.8f, 4.4f);
+                g.FillEllipse(eyeBrush, 14.3f, 10.2f, 3.8f, 4.4f);
+            }
+
+            g.Restore(oldState);
+        }
+    }
 }
